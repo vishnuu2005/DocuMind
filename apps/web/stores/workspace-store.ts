@@ -6,6 +6,7 @@ interface WorkspaceState {
   sidebarCollapsed: boolean;
   setActiveWorkspace: (workspace: WorkspaceOut | null) => void;
   toggleSidebar: () => void;
+  reset: () => void;
 }
 
 export const useWorkspaceStore = create<WorkspaceState>((set) => ({
@@ -13,4 +14,5 @@ export const useWorkspaceStore = create<WorkspaceState>((set) => ({
   sidebarCollapsed: false,
   setActiveWorkspace: (workspace) => set({ activeWorkspace: workspace }),
   toggleSidebar: () => set((s) => ({ sidebarCollapsed: !s.sidebarCollapsed })),
+  reset: () => set({ activeWorkspace: null, sidebarCollapsed: false }),
 }));
