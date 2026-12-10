@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.auth.dependencies import AuthPrincipal, get_current_user
+from app.auth.dependencies import AuthPrincipal, get_current_user, get_tenant_principal
 from app.auth.models import User
 from app.auth.schemas import OrganizationSummary
 from app.core.database import get_db_session
@@ -22,6 +22,7 @@ from app.tenancy.schemas import (
 )
 from app.tenancy.service import (
     get_current_organization,
+    leave_organization,
     list_organization_members,
     remove_organization_member,
     update_organization,
@@ -167,3 +168,13 @@ async def delete_member_endpoint(
         user_id,
         principal.user.id,
     )
+
+
+@router.post("/current/leave", status_code=status.HTTP_204_NO_CONTENT)
+async def leave_organization_endpoint(
+    principal: AuthPrincipal = Depends(get_tenant_principal),
+    session: AsyncSession = Depends(get_db_session),
+) -> None:
+    """Leave the active organization (blocked for the last active owner)."""
+    assert principal.organization_id is not None
+    await leave_organization(session, principal.organization_id, principal.user.id)

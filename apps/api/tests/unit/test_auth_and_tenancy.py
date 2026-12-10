@@ -358,3 +358,17 @@ async def test_change_password_revokes_prior_access_token(api_client: AsyncClien
         json={"email": "changepw@acme.com", "password": "NewPassword!2026"},
     )
     assert login.status_code == 200
+
+
+async def test_leave_organization_rejects_last_owner(api_client: AsyncClient) -> None:
+    token, org_id, _ = await _register_org_owner(
+        api_client,
+        email="leave-owner@acme.com",
+        org_name="Leave Org",
+    )
+    resp = await api_client.post(
+        "/api/v1/organizations/current/leave",
+        headers={"Authorization": f"Bearer {token}", "X-Organization-ID": org_id},
+    )
+    assert resp.status_code == 409
+    assert resp.json()["error"]["code"] == "LAST_OWNER_REQUIRED"

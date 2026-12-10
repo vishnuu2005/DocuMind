@@ -221,3 +221,49 @@ async def remove_organization_member(
         details={"target_user_id": str(target_user_id)},
     )
     await session.flush()
+
+
+async def leave_organization(
+    session: AsyncSession,
+    organization_id: UUID,
+    user_id: UUID,
+) -> None:
+    """Allow an organization member to leave unless they are the last active owner."""
+    member = (
+        await session.execute(
+            select(OrganizationMembership).where(
+                OrganizationMembership.organization_id == organization_id,
+                OrganizationMembership.user_id == user_id,
+            )
+        )
+    ).scalar_one_or_none()
+    if member is None:
+        raise DocuMindError(
+            status_code=404,
+            code="ORGANIZATION_MEMBER_NOT_FOUND",
+            message="Organization member not found.",
+        )
+    if member.org_role == "owner" and member.status == "active":
+        other_owner = (
+            await session.execute(
+                select(OrganizationMembership.id).where(
+                    OrganizationMembership.organization_id == organization_id,
+                    OrganizationMembership.user_id != user_id,
+                    OrganizationMembership.org_role == "owner",
+                    OrganizationMembership.status == "active",
+                )
+            )
+        ).first()
+        if other_owner is None:
+            raise DocuMindError(
+                status_code=409,
+                code="LAST_OWNER_REQUIRED",
+                message="Organization must retain at least one active owner.",
+            )
+    await session.delete(member)
+    await session.execute(
+        update(Organization)
+        .where(Organization.id == organization_id)
+        .values(org_perm_epoch=Organization.org_perm_epoch + 1)
+    )
+    await session.flush()
