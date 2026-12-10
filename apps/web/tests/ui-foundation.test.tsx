@@ -17,11 +17,15 @@ describe("UI Foundation", () => {
     render(
       <div>
         <Button variant="outline">Save</Button>
+        <Button loading>Saving</Button>
         <Badge variant="success">Published</Badge>
         <Badge variant="outline">Draft</Badge>
       </div>,
     );
     expect(screen.getByRole("button", { name: "Save" })).toBeInTheDocument();
+    const loadingBtn = screen.getByRole("button", { name: "Saving" });
+    expect(loadingBtn).toBeDisabled();
+    expect(loadingBtn).toHaveAttribute("aria-busy", "true");
     expect(screen.getByText("Published")).toBeInTheDocument();
     expect(screen.getByText("Draft")).toHaveClass("border-slate-300");
   });
