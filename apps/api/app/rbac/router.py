@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import defaultdict
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, status
@@ -14,7 +15,7 @@ from app.core.database import get_db_session
 from app.core.exceptions import DocuMindError
 from app.rbac.dependencies import require_org_permission
 from app.rbac.models import Permission, Role, RolePermission
-from app.rbac.service import bump_epochs_for_role_mutation, get_role_permissions
+from app.rbac.service import bump_epochs_for_role_mutation
 
 router = APIRouter(prefix="/roles", tags=["rbac"])
 
@@ -52,20 +53,30 @@ async def list_roles(
             )
         )
     ).scalars().all()
-    result: list[RoleOut] = []
-    for role in roles:
-        perms = sorted(await get_role_permissions(session, role.id))
-        result.append(
-            RoleOut(
-                id=role.id,
-                organization_id=role.organization_id,
-                name=role.name,
-                scope=role.scope,
-                is_system=role.is_system,
-                permissions=perms,
+    role_ids = [role.id for role in roles]
+    perms_by_role: dict[UUID, list[str]] = defaultdict(list)
+    if role_ids:
+        perm_rows = (
+            await session.execute(
+                select(RolePermission.role_id, Permission.code)
+                .join(Permission, Permission.id == RolePermission.permission_id)
+                .where(RolePermission.role_id.in_(role_ids))
             )
+        ).all()
+        for role_id, code in perm_rows:
+            perms_by_role[role_id].append(code)
+
+    return [
+        RoleOut(
+            id=role.id,
+            organization_id=role.organization_id,
+            name=role.name,
+            scope=role.scope,
+            is_system=role.is_system,
+            permissions=sorted(perms_by_role[role.id]),
         )
-    return result
+        for role in roles
+    ]
 
 
 @router.post("", response_model=RoleOut, status_code=status.HTTP_201_CREATED)

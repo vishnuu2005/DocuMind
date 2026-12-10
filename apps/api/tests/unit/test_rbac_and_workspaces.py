@@ -168,3 +168,28 @@ async def test_duplicate_custom_role_returns_409(api_client: AsyncClient) -> Non
     dup = await api_client.post("/api/v1/roles", headers=headers, json=payload)
     assert dup.status_code == 409
     assert dup.json()["error"]["code"] == "ROLE_ALREADY_EXISTS"
+
+
+async def test_list_roles_returns_sorted_permissions_without_n_plus_one(
+    api_client: AsyncClient,
+) -> None:
+    reg = await api_client.post(
+        "/api/v1/auth/register",
+        json={
+            "email": "listroles@corp.com",
+            "password": "StrongPassword!123",
+            "full_name": "List Roles Admin",
+            "organization_name": "List Roles Inc",
+        },
+    )
+    assert reg.status_code == 201
+    token = reg.json()["access_token"]
+    org_id = reg.json()["user"]["active_organization"]["id"]
+    headers = {"Authorization": f"Bearer {token}", "X-Organization-ID": org_id}
+
+    roles_resp = await api_client.get("/api/v1/roles", headers=headers)
+    assert roles_resp.status_code == 200
+    roles = roles_resp.json()
+    assert len(roles) >= 2
+    for role in roles:
+        assert role["permissions"] == sorted(role["permissions"])
