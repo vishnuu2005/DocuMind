@@ -60,14 +60,21 @@ export default function RegisterPage() {
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-4">
-            {error && <Alert variant="destructive">{error}</Alert>}
+            {error && (
+              <Alert id="register-error" variant="destructive">
+                {error}
+              </Alert>
+            )}
             <div className="space-y-1.5">
               <Label htmlFor="fullName">Full Name</Label>
               <Input
                 id="fullName"
+                autoComplete="name"
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
                 placeholder="Elena Rostova"
+                aria-invalid={Boolean(error)}
+                aria-describedby={error ? "register-error" : undefined}
                 required
               />
             </div>
@@ -75,9 +82,12 @@ export default function RegisterPage() {
               <Label htmlFor="orgName">Organization Name</Label>
               <Input
                 id="orgName"
+                autoComplete="organization"
                 value={organizationName}
                 onChange={(e) => setOrganizationName(e.target.value)}
                 placeholder="Acme Enterprise"
+                aria-invalid={Boolean(error)}
+                aria-describedby={error ? "register-error" : undefined}
                 required
               />
             </div>
@@ -86,9 +96,12 @@ export default function RegisterPage() {
               <Input
                 id="email"
                 type="email"
+                autoComplete="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="elena@acme.com"
+                aria-invalid={Boolean(error)}
+                aria-describedby={error ? "register-error" : undefined}
                 required
               />
             </div>
@@ -97,8 +110,11 @@ export default function RegisterPage() {
               <Input
                 id="password"
                 type="password"
+                autoComplete="new-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
+                aria-invalid={Boolean(error)}
+                aria-describedby={error ? "register-error" : undefined}
                 required
               />
             </div>
