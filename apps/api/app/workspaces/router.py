@@ -48,7 +48,12 @@ def _to_out(ws: Workspace) -> WorkspaceOut:
     )
 
 
-@router.get("", response_model=list[WorkspaceOut])
+@router.get(
+    "",
+    response_model=list[WorkspaceOut],
+    summary="List accessible workspaces",
+    description="List workspaces in the active organization accessible to the current user.",
+)
 async def list_workspaces_endpoint(
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
@@ -68,7 +73,13 @@ async def list_workspaces_endpoint(
     return [_to_out(ws) for ws in rows]
 
 
-@router.post("", response_model=WorkspaceOut, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "",
+    response_model=WorkspaceOut,
+    status_code=status.HTTP_201_CREATED,
+    summary="Create workspace",
+    description="Create a new tenant-isolated workspace (requires workspace:create).",
+)
 async def create_workspace_endpoint(
     payload: WorkspaceCreate,
     principal: AuthPrincipal = Depends(require_org_permission("workspace:create")),
@@ -84,7 +95,12 @@ async def create_workspace_endpoint(
     return _to_out(ws)
 
 
-@router.get("/{workspace_id}", response_model=WorkspaceOut)
+@router.get(
+    "/{workspace_id}",
+    response_model=WorkspaceOut,
+    summary="Get workspace",
+    description="Retrieve workspace details and epochs (requires workspace:read).",
+)
 async def get_workspace_endpoint(
     workspace_id: UUID,
     principal: AuthPrincipal = Depends(require_workspace_permission("workspace:read")),
@@ -108,7 +124,12 @@ async def get_workspace_endpoint(
     return _to_out(ws)
 
 
-@router.patch("/{workspace_id}", response_model=WorkspaceOut)
+@router.patch(
+    "/{workspace_id}",
+    response_model=WorkspaceOut,
+    summary="Update workspace",
+    description="Update workspace metadata or archive status (requires workspace:manage).",
+)
 async def update_workspace_endpoint(
     workspace_id: UUID,
     payload: WorkspaceUpdate,
@@ -126,7 +147,12 @@ async def update_workspace_endpoint(
     return _to_out(ws)
 
 
-@router.get("/{workspace_id}/members", response_model=list[WorkspaceMemberOut])
+@router.get(
+    "/{workspace_id}/members",
+    response_model=list[WorkspaceMemberOut],
+    summary="List workspace members",
+    description="List members and assigned workspace roles (requires workspace:read).",
+)
 async def list_workspace_members_endpoint(
     workspace_id: UUID,
     limit: int = Query(default=50, ge=1, le=200),
@@ -148,6 +174,8 @@ async def list_workspace_members_endpoint(
     "/{workspace_id}/members",
     response_model=WorkspaceMemberOut,
     status_code=status.HTTP_201_CREATED,
+    summary="Add workspace member",
+    description="Assign an organization member to a workspace role (requires workspace:manage).",
 )
 async def add_workspace_member_endpoint(
     workspace_id: UUID,
@@ -165,7 +193,12 @@ async def add_workspace_member_endpoint(
     )
 
 
-@router.patch("/{workspace_id}/members/{user_id}", response_model=WorkspaceMemberOut)
+@router.patch(
+    "/{workspace_id}/members/{user_id}",
+    response_model=WorkspaceMemberOut,
+    summary="Update workspace member role",
+    description="Change a workspace member's assigned role (requires workspace:manage).",
+)
 async def update_workspace_member_endpoint(
     workspace_id: UUID,
     user_id: UUID,
@@ -184,7 +217,12 @@ async def update_workspace_member_endpoint(
     )
 
 
-@router.delete("/{workspace_id}/members/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete(
+    "/{workspace_id}/members/{user_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Remove workspace member",
+    description="Remove a member from the workspace (requires workspace:manage).",
+)
 async def remove_workspace_member_endpoint(
     workspace_id: UUID,
     user_id: UUID,
