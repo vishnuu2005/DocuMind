@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import HomePage from "@/app/page";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert } from "@/components/ui/feedback";
 
 describe("UI Foundation", () => {
@@ -39,5 +40,18 @@ describe("UI Foundation", () => {
     );
     expect(screen.getByRole("alert")).toHaveTextContent("Error occurred");
     expect(screen.getByRole("status")).toHaveTextContent("Saved successfully");
+  });
+
+  it("renders Card with CardFooter", () => {
+    render(
+      <Card>
+        <CardHeader>
+          <CardTitle>Title</CardTitle>
+        </CardHeader>
+        <CardContent>Body</CardContent>
+        <CardFooter>Footer Actions</CardFooter>
+      </Card>,
+    );
+    expect(screen.getByText("Footer Actions")).toBeInTheDocument();
   });
 });
