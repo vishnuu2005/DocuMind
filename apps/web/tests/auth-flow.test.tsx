@@ -58,8 +58,12 @@ describe("Frontend Auth & API Client", () => {
   it("validates login form before submission", async () => {
     const user = userEvent.setup();
     render(<LoginPage />);
-    await user.type(screen.getByLabelText("Work Email"), "user@acme.com");
-    await user.type(screen.getByLabelText("Password"), "ValidPassword!123");
+    const emailInput = screen.getByLabelText("Work Email");
+    const passwordInput = screen.getByLabelText("Password");
+    expect(emailInput).toHaveAttribute("autocomplete", "email");
+    expect(passwordInput).toHaveAttribute("autocomplete", "current-password");
+    await user.type(emailInput, "user@acme.com");
+    await user.type(passwordInput, "ValidPassword!123");
     expect(screen.getByRole("button", { name: "Sign In" })).toBeEnabled();
   });
 

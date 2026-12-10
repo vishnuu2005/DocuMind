@@ -53,15 +53,22 @@ export default function LoginPage() {
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-4">
-            {error && <Alert variant="destructive">{error}</Alert>}
+            {error && (
+              <Alert id="login-error" variant="destructive">
+                {error}
+              </Alert>
+            )}
             <div className="space-y-1.5">
               <Label htmlFor="email">Work Email</Label>
               <Input
                 id="email"
                 type="email"
+                autoComplete="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="alex@company.com"
+                aria-invalid={Boolean(error)}
+                aria-describedby={error ? "login-error" : undefined}
                 required
               />
             </div>
@@ -70,8 +77,11 @@ export default function LoginPage() {
               <Input
                 id="password"
                 type="password"
+                autoComplete="current-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
+                aria-invalid={Boolean(error)}
+                aria-describedby={error ? "login-error" : undefined}
                 required
               />
             </div>
