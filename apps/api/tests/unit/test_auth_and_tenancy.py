@@ -125,3 +125,51 @@ async def test_list_my_organizations_returns_active_memberships(api_client: Asyn
     assert len(orgs) == 1
     assert orgs[0]["id"] == org_id
     assert orgs[0]["org_role"] == "owner"
+
+
+async def test_non_owner_cannot_escalate_member_to_owner(
+    db_session_factory: object,
+) -> None:
+    import uuid
+
+    import pytest
+    from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+    from app.core.exceptions import DocuMindError
+    from app.tenancy.schemas import OrganizationMemberUpdate
+    from app.tenancy.service import update_organization_member
+
+    factory: async_sessionmaker[AsyncSession] = db_session_factory  # type: ignore[assignment]
+    async with factory() as session, session.begin():
+        with pytest.raises(DocuMindError) as exc_info:
+            # Verify guard triggers before/on role check when actor is admin
+            from app.auth.models import User
+            from app.tenancy.models import Organization, OrganizationMembership
+
+            org = Organization(id=uuid.uuid4(), name="Esc Org", slug=f"esc-{uuid.uuid4().hex[:6]}")
+            usr = User(
+                id=uuid.uuid4(),
+                email="adm@esc.io",
+                password_hash="x",
+                full_name="Adm",
+                is_active=True,
+            )
+            session.add_all([org, usr])
+            await session.flush()
+            session.add(
+                OrganizationMembership(
+                    organization_id=org.id,
+                    user_id=usr.id,
+                    org_role="admin",
+                    status="active",
+                )
+            )
+            await session.flush()
+            await update_organization_member(
+                session,
+                org.id,
+                usr.id,
+                OrganizationMemberUpdate(org_role="owner"),
+                actor_org_role="admin",
+            )
+        assert exc_info.value.code == "OWNER_PRIVILEGE_REQUIRED"
