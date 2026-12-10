@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import OrganizationSettingsPage from "@/app/(dashboard)/settings/organization/page";
 import { useAuthStore } from "@/stores/auth-store";
@@ -61,5 +62,56 @@ describe("OrganizationSettingsPage", () => {
 
     expect(await screen.findByText("Failed to load organization members.")).toBeInTheDocument();
     expect(await screen.findByText("Failed to load invitations.")).toBeInTheDocument();
+  });
+
+  it("allows revoking a pending invitation", async () => {
+    const user = userEvent.setup();
+    useAuthStore.getState().setSession("tok", {
+      id: "u1",
+      email: "owner@acme.com",
+      full_name: "Owner User",
+      is_active: true,
+      active_organization: { id: "org-1", name: "Acme", slug: "acme", org_role: "owner" },
+    });
+
+    const fetchMock = vi.fn().mockImplementation((url: string, init?: RequestInit) => {
+      if (init?.method === "DELETE") {
+        return Promise.resolve(new Response(null, { status: 204 }));
+      }
+      if (url.endsWith("/invitations")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify([
+              {
+                id: "inv-1",
+                organization_id: "org-1",
+                email: "pending@acme.com",
+                org_role: "member",
+                status: "pending",
+                expires_at: "2026-12-31T00:00:00Z",
+              },
+            ]),
+            { status: 200 },
+          ),
+        );
+      }
+      return Promise.resolve(new Response(JSON.stringify([]), { status: 200 }));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const qc = new QueryClient();
+    render(
+      <QueryClientProvider client={qc}>
+        <OrganizationSettingsPage />
+      </QueryClientProvider>,
+    );
+
+    const revokeBtn = await screen.findByRole("button", { name: "Revoke" });
+    await user.click(revokeBtn);
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringContaining("/organizations/current/invitations/inv-1"),
+      expect.objectContaining({ method: "DELETE" }),
+    );
   });
 });

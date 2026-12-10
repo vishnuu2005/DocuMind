@@ -59,6 +59,20 @@ export default function OrganizationSettingsPage() {
     },
   });
 
+  const revokeInvite = useMutation({
+    mutationFn: (invitationId: string) =>
+      apiFetch<void>(`/organizations/current/invitations/${invitationId}`, {
+        method: "DELETE",
+      }),
+    onSuccess: () => {
+      setError(null);
+      queryClient.invalidateQueries({ queryKey: ["org-invitations", orgId] });
+    },
+    onError: (err) => {
+      setError(err instanceof ApiClientError ? err.message : "Failed to revoke invitation");
+    },
+  });
+
   return (
     <RoleGate
       allowedOrgRoles={["owner", "admin"]}
@@ -157,7 +171,20 @@ export default function OrganizationSettingsPage() {
                 className="flex items-center justify-between rounded-md border border-slate-200 px-3 py-2 text-sm"
               >
                 <span>{inv.email}</span>
-                <Badge variant={inv.status === "accepted" ? "success" : "default"}>{inv.status}</Badge>
+                <div className="flex items-center gap-2">
+                  <Badge variant={inv.status === "accepted" ? "success" : "default"}>{inv.status}</Badge>
+                  {inv.status === "pending" && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={revokeInvite.isPending}
+                      onClick={() => revokeInvite.mutate(inv.id)}
+                    >
+                      Revoke
+                    </Button>
+                  )}
+                </div>
               </div>
             ))}
           </CardContent>
