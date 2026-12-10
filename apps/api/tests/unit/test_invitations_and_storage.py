@@ -226,3 +226,42 @@ async def test_revoke_pending_invitation(api_client: AsyncClient) -> None:
     )
     assert dup_del.status_code == 409
     assert dup_del.json()["error"]["code"] == "INVITATION_NOT_PENDING"
+
+
+async def test_list_invitations_pagination_and_status_filter(api_client: AsyncClient) -> None:
+    owner = await api_client.post(
+        "/api/v1/auth/register",
+        json={
+            "email": "invpage@acme.com",
+            "password": "StrongPassword!123",
+            "full_name": "Inv Page",
+            "organization_name": "Inv Page Org",
+        },
+    )
+    assert owner.status_code == 201
+    headers = {
+        "Authorization": f"Bearer {owner.json()['access_token']}",
+        "X-Organization-ID": owner.json()["user"]["active_organization"]["id"],
+    }
+
+    for idx in range(3):
+        resp = await api_client.post(
+            "/api/v1/organizations/current/invitations",
+            headers=headers,
+            json={"email": f"u{idx}@acme.com", "org_role": "member"},
+        )
+        assert resp.status_code == 201
+
+    page = await api_client.get(
+        "/api/v1/organizations/current/invitations?status=pending&limit=2&offset=0",
+        headers=headers,
+    )
+    assert page.status_code == 200
+    assert len(page.json()) == 2
+
+    accepted = await api_client.get(
+        "/api/v1/organizations/current/invitations?status=accepted",
+        headers=headers,
+    )
+    assert accepted.status_code == 200
+    assert accepted.json() == []

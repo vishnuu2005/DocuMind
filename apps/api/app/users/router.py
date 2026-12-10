@@ -6,7 +6,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Query, status
 from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -81,15 +81,21 @@ async def update_profile(
 
 @router.get("/organizations/current/invitations", response_model=list[InvitationOut])
 async def list_invitations(
+    status_filter: Literal["pending", "accepted", "revoked", "expired"] | None = Query(
+        default=None, alias="status"
+    ),
+    limit: int = Query(default=50, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
     principal: AuthPrincipal = Depends(require_org_permission("org:manage")),
     session: AsyncSession = Depends(get_db_session),
 ) -> list[InvitationOut]:
     assert principal.organization_id is not None
+    stmt = select(Invitation).where(Invitation.organization_id == principal.organization_id)
+    if status_filter is not None:
+        stmt = stmt.where(Invitation.status == status_filter)
     rows = (
         await session.execute(
-            select(Invitation)
-            .where(Invitation.organization_id == principal.organization_id)
-            .order_by(Invitation.created_at.desc())
+            stmt.order_by(Invitation.created_at.desc()).limit(limit).offset(offset)
         )
     ).scalars().all()
     return [
