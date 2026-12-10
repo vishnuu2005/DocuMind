@@ -89,7 +89,7 @@ export default function OrganizationSettingsPage() {
                   id="invite-role"
                   value={inviteRole}
                   onChange={(e) => setInviteRole(e.target.value as "member" | "admin")}
-                  className="h-10 rounded-md border border-slate-300 bg-white px-3 text-sm"
+                  className="h-10 rounded-md border border-slate-300 bg-white px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
                 >
                   <option value="member">Member</option>
                   <option value="admin">Admin</option>
