@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert, Label } from "@/components/ui/feedback";
@@ -14,13 +14,21 @@ export default function ProfileSettingsPage() {
   const accessToken = useAuthStore((s) => s.accessToken);
   const setSession = useAuthStore((s) => s.setSession);
   const [fullName, setFullName] = useState(user?.full_name ?? "");
+  const [submitting, setSubmitting] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (user?.full_name) {
+      setFullName(user.full_name);
+    }
+  }, [user?.full_name]);
 
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
     setStatusMsg(null);
     setError(null);
+    setSubmitting(true);
     try {
       const updated = await apiFetch<UserSummary>("/users/me", {
         method: "PATCH",
@@ -35,6 +43,8 @@ export default function ProfileSettingsPage() {
       setStatusMsg("Profile updated.");
     } catch (err) {
       setError(err instanceof ApiClientError ? err.message : "Unable to update profile");
+    } finally {
+      setSubmitting(false);
     }
   }
 
@@ -61,7 +71,9 @@ export default function ProfileSettingsPage() {
               required
             />
           </div>
-          <Button type="submit">Save Changes</Button>
+          <Button type="submit" disabled={submitting}>
+            {submitting ? "Saving..." : "Save Changes"}
+          </Button>
         </form>
       </CardContent>
     </Card>
