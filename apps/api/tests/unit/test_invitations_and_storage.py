@@ -110,6 +110,10 @@ def test_storage_key_prefixes_and_promotion(monkeypatch: object) -> None:
     mock_boto.get_object.return_value = {"Body": mock_body}
     assert storage.read_object_prefix(v_key, num_bytes=8) == b"%PDF-1.7"
     mock_body.close.assert_called_once()
+    storage.delete_objects_batch([])
+    mock_boto.delete_objects.assert_not_called()
+    storage.delete_objects_batch([q_key, v_key])
+    mock_boto.delete_objects.assert_called_once()
 
 
 def test_validate_upload_metadata() -> None:

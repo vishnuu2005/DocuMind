@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from contextlib import closing
+from functools import lru_cache
 from typing import Protocol
 from uuid import UUID
 
@@ -104,7 +105,11 @@ class S3StorageClient:
             aws_secret_access_key=cfg.s3_secret_access_key,
             region_name=cfg.s3_region,
             use_ssl=cfg.s3_use_ssl,
-            config=Config(signature_version="s3v4"),
+            config=Config(
+                signature_version="s3v4",
+                max_pool_connections=32,
+                retries={"max_attempts": 3, "mode": "standard"},
+            ),
         )
 
     def generate_presigned_put_url(
@@ -153,3 +158,19 @@ class S3StorageClient:
 
     def delete_object(self, key: str) -> None:
         self._client.delete_object(Bucket=self._bucket, Key=key)
+
+    def delete_objects_batch(self, keys: list[str]) -> None:
+        if not keys:
+            return
+        for i in range(0, len(keys), 1000):
+            chunk = keys[i : i + 1000]
+            self._client.delete_objects(
+                Bucket=self._bucket,
+                Delete={"Objects": [{"Key": k} for k in chunk]},
+            )
+
+
+@lru_cache(maxsize=1)
+def get_storage_client() -> S3StorageClient:
+    """Return a cached S3StorageClient instance reusing its HTTP connection pool."""
+    return S3StorageClient()
