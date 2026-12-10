@@ -67,6 +67,7 @@ def register_exception_handlers(app: FastAPI) -> None:
                 code=f"HTTP_{exc.status_code}",
                 message=str(exc.detail),
             ),
+            headers=dict(exc.headers) if exc.headers else None,
         )
 
     @app.exception_handler(RequestValidationError)

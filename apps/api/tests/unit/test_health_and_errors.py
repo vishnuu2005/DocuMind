@@ -94,3 +94,23 @@ def test_json_log_formatter_redacts_sensitive_meta_keys() -> None:
     parsed = json.loads(formatter.format(record))
     assert parsed["meta"]["authorization"] == "[REDACTED]"
     assert parsed["meta"]["workspace_id"] == "ws-1"
+
+
+def test_http_exception_forwards_custom_headers() -> None:
+    app: FastAPI = create_app()
+
+    @app.get("/rate-limited")
+    async def rate_limited() -> None:
+        raise HTTPException(
+            status_code=429,
+            detail="Too many requests",
+            headers={"Retry-After": "60", "X-RateLimit-Remaining": "0"},
+        )
+
+    client = TestClient(app)
+    resp = client.get("/rate-limited")
+    assert resp.status_code == 429
+    assert resp.headers["Retry-After"] == "60"
+    assert resp.headers["X-RateLimit-Remaining"] == "0"
+    assert resp.json()["error"]["code"] == "HTTP_429"
+    assert resp.json()["error"]["message"] == "Too many requests"
