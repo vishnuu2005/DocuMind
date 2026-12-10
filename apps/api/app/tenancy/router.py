@@ -31,7 +31,12 @@ from app.tenancy.service import (
 router = APIRouter(prefix="/organizations", tags=["organizations"])
 
 
-@router.get("", response_model=list[OrganizationSummary])
+@router.get(
+    "",
+    response_model=list[OrganizationSummary],
+    summary="List user organizations",
+    description="List active organizations the authenticated user belongs to.",
+)
 async def list_my_organizations(
     user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_db_session),
@@ -52,7 +57,12 @@ async def list_my_organizations(
     ]
 
 
-@router.get("/current", response_model=OrganizationOut)
+@router.get(
+    "/current",
+    response_model=OrganizationOut,
+    summary="Get active organization",
+    description="Return details and settings for the active tenant organization.",
+)
 async def get_organization_endpoint(
     principal: AuthPrincipal = Depends(require_org_permission("org:read")),
     session: AsyncSession = Depends(get_db_session),
@@ -68,7 +78,12 @@ async def get_organization_endpoint(
     )
 
 
-@router.patch("/current", response_model=OrganizationOut)
+@router.patch(
+    "/current",
+    response_model=OrganizationOut,
+    summary="Update active organization",
+    description="Update the active organization's name or settings (requires org:manage).",
+)
 async def patch_organization_endpoint(
     payload: OrganizationUpdate,
     principal: AuthPrincipal = Depends(require_org_permission("org:manage")),
@@ -90,7 +105,12 @@ async def patch_organization_endpoint(
     )
 
 
-@router.get("/current/members", response_model=list[OrganizationMemberOut])
+@router.get(
+    "/current/members",
+    response_model=list[OrganizationMemberOut],
+    summary="List organization members",
+    description="List members of the active organization (requires org:read).",
+)
 async def list_members_endpoint(
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
@@ -106,7 +126,12 @@ async def list_members_endpoint(
     )
 
 
-@router.patch("/current/members/{user_id}", response_model=OrganizationMemberOut)
+@router.patch(
+    "/current/members/{user_id}",
+    response_model=OrganizationMemberOut,
+    summary="Update organization member",
+    description="Update a member's organization role or status (requires org:manage).",
+)
 async def update_member_endpoint(
     user_id: UUID,
     payload: OrganizationMemberUpdate,
@@ -124,7 +149,12 @@ async def update_member_endpoint(
     )
 
 
-@router.delete("/current/members/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete(
+    "/current/members/{user_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Remove organization member",
+    description="Remove a member from the active organization (requires org:manage).",
+)
 async def delete_member_endpoint(
     user_id: UUID,
     principal: AuthPrincipal = Depends(require_org_permission("org:manage")),
