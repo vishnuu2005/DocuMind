@@ -6,7 +6,7 @@ from collections import defaultdict
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, status
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -16,29 +16,11 @@ from app.core.database import get_db_session
 from app.core.exceptions import DocuMindError
 from app.rbac.dependencies import require_org_permission
 from app.rbac.models import Permission, Role, RolePermission
+from app.rbac.schemas import CreateRoleRequest, RoleOut, UpdateRolePermissionsRequest
 from app.rbac.service import bump_epochs_for_role_mutation
 from app.workspaces.models import WorkspaceMembership
 
 router = APIRouter(prefix="/roles", tags=["rbac"])
-
-
-class RoleOut(BaseModel):
-    id: UUID
-    organization_id: UUID | None
-    name: str
-    scope: str
-    is_system: bool
-    permissions: list[str]
-
-
-class CreateRoleRequest(BaseModel):
-    name: str = Field(min_length=2, max_length=64)
-    scope: str = Field(pattern="^(org|workspace)$")
-    permission_codes: list[str] = Field(default_factory=list)
-
-
-class UpdateRolePermissionsRequest(BaseModel):
-    permission_codes: list[str]
 
 
 class PermissionOut(BaseModel):
