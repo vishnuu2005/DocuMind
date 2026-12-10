@@ -1,10 +1,14 @@
 """Typed application configuration using Pydantic Settings."""
 
 from functools import lru_cache
-from typing import Literal
+from typing import Literal, Self
 
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+_DEV_JWT_SECRET = "dev-insecure-secret-key-must-be-replaced-32bytes"
+_DEV_S3_ACCESS_KEY = "documind_minio"
+_DEV_S3_SECRET_KEY = "documind_minio_secret"
 
 
 class Settings(BaseSettings):
@@ -25,7 +29,7 @@ class Settings(BaseSettings):
 
     # Security & JWT
     jwt_secret_key: str = Field(
-        default="dev-insecure-secret-key-must-be-replaced-32bytes",
+        default=_DEV_JWT_SECRET,
         min_length=32,
     )
     jwt_algorithm: str = "HS256"
@@ -53,8 +57,8 @@ class Settings(BaseSettings):
 
     # Object Storage (MinIO / S3)
     s3_endpoint_url: str = "http://localhost:9000"
-    s3_access_key_id: str = "documind_minio"
-    s3_secret_access_key: str = "documind_minio_secret"
+    s3_access_key_id: str = _DEV_S3_ACCESS_KEY
+    s3_secret_access_key: str = _DEV_S3_SECRET_KEY
     s3_bucket_name: str = "documind-storage"
     s3_region: str = "us-east-1"
     s3_use_ssl: bool = False
@@ -65,6 +69,21 @@ class Settings(BaseSettings):
         if isinstance(value, str):
             return [origin.strip() for origin in value.split(",") if origin.strip()]
         return value
+
+    @model_validator(mode="after")
+    def validate_production_security(self) -> Self:
+        """Fail fast if insecure development defaults are active in staging or production."""
+        if self.app_env in {"staging", "production"}:
+            if self.jwt_secret_key == _DEV_JWT_SECRET:
+                raise ValueError("jwt_secret_key must be overridden in staging/production")
+            if not self.cookie_secure:
+                raise ValueError("cookie_secure must be True in staging/production")
+            if (
+                self.s3_access_key_id == _DEV_S3_ACCESS_KEY
+                or self.s3_secret_access_key == _DEV_S3_SECRET_KEY
+            ):
+                raise ValueError("S3 credentials must be overridden in staging/production")
+        return self
 
 
 @lru_cache(maxsize=1)
