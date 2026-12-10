@@ -216,3 +216,33 @@ async def test_refresh_rejects_malformed_organization_header(api_client: AsyncCl
     )
     assert resp.status_code == 400
     assert resp.json()["error"]["code"] == "INVALID_ORGANIZATION_ID"
+
+
+async def test_tenant_principal_decodes_jwt_only_once(
+    api_client: AsyncClient,
+    monkeypatch: object,
+) -> None:
+    import app.auth.dependencies as auth_deps
+
+    token, org_id, _ = await _register_org_owner(
+        api_client,
+        email="single-decode@acme.com",
+        org_name="Single Decode Org",
+    )
+
+    calls = 0
+    original_decode = auth_deps.decode_access_token
+
+    def _counting_decode(tok: str) -> dict[str, object]:
+        nonlocal calls
+        calls += 1
+        return original_decode(tok)
+
+    monkeypatch.setattr(auth_deps, "decode_access_token", _counting_decode)  # type: ignore[attr-defined]
+
+    resp = await api_client.get(
+        "/api/v1/organizations/current",
+        headers={"Authorization": f"Bearer {token}", "X-Organization-ID": org_id},
+    )
+    assert resp.status_code == 200
+    assert calls == 1

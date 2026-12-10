@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Any
 from uuid import UUID
 
 import jwt
@@ -28,11 +29,11 @@ class AuthPrincipal:
     org_role: str | None
 
 
-async def get_current_user(
-    credentials: HTTPAuthorizationCredentials | None = Depends(_bearer),
-    session: AsyncSession = Depends(get_db_session),
-) -> User:
-    """Validate Bearer JWT, active status, and auth_epoch against database."""
+async def _authenticate_bearer(
+    credentials: HTTPAuthorizationCredentials | None,
+    session: AsyncSession,
+) -> tuple[User, dict[str, Any]]:
+    """Decode Bearer JWT once and validate user active status and auth_epoch."""
     if credentials is None or not credentials.credentials:
         raise DocuMindError(
             status_code=401,
@@ -63,6 +64,15 @@ async def get_current_user(
             code="SESSION_REVOKED",
             message="Session has been invalidated. Please sign in again.",
         )
+    return user, payload
+
+
+async def get_current_user(
+    credentials: HTTPAuthorizationCredentials | None = Depends(_bearer),
+    session: AsyncSession = Depends(get_db_session),
+) -> User:
+    """Validate Bearer JWT, active status, and auth_epoch against database."""
+    user, _ = await _authenticate_bearer(credentials, session)
     return user
 
 
@@ -72,15 +82,10 @@ async def get_tenant_principal(
     session: AsyncSession = Depends(get_db_session),
 ) -> AuthPrincipal:
     """Resolve authenticated user, target organization, active org membership, and RLS context."""
-    user = await get_current_user(credentials=credentials, session=session)
+    user, payload = await _authenticate_bearer(credentials, session)
 
     header_org = request.headers.get("X-Organization-ID")
-    token_org: str | None = None
-    if credentials is not None:
-        try:
-            token_org = decode_access_token(credentials.credentials).get("org_id")
-        except jwt.PyJWTError:
-            token_org = None
+    token_org = payload.get("org_id")
 
     raw_org = header_org or token_org
     if not raw_org:
