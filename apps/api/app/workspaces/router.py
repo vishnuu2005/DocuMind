@@ -121,6 +121,7 @@ async def update_workspace_endpoint(
         organization_id=principal.organization_id,
         workspace_id=workspace_id,
         payload=payload,
+        actor_user_id=principal.user.id,
     )
     return _to_out(ws)
 

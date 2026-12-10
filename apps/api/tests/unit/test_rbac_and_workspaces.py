@@ -282,3 +282,37 @@ async def test_workspaces_and_members_pagination(api_client: AsyncClient) -> Non
     page2 = await api_client.get("/api/v1/workspaces?limit=2&offset=2", headers=headers)
     assert page2.status_code == 200
     assert len(page2.json()) == 1
+
+
+async def test_workspace_create_and_update_record_audit_events(api_client: AsyncClient) -> None:
+    reg = await api_client.post(
+        "/api/v1/auth/register",
+        json={
+            "email": "wsaudit@corp.com",
+            "password": "StrongPassword!123",
+            "full_name": "WS Audit",
+            "organization_name": "WS Audit Inc",
+        },
+    )
+    assert reg.status_code == 201
+    token = reg.json()["access_token"]
+    user_id = reg.json()["user"]["id"]
+    org_id = reg.json()["user"]["active_organization"]["id"]
+    headers = {"Authorization": f"Bearer {token}", "X-Organization-ID": org_id}
+
+    ws = await api_client.post("/api/v1/workspaces", headers=headers, json={"name": "AuditWS"})
+    assert ws.status_code == 201
+    ws_id = ws.json()["id"]
+
+    upd = await api_client.patch(
+        f"/api/v1/workspaces/{ws_id}",
+        headers=headers,
+        json={"name": "AuditWS Renamed"},
+    )
+    assert upd.status_code == 200
+
+    logs = await api_client.get("/api/v1/admin/audit-logs", headers=headers)
+    assert logs.status_code == 200
+    actions = {e["action"]: e for e in logs.json()}
+    assert actions["workspace.created"]["actor_id"] == user_id
+    assert actions["workspace.updated"]["actor_id"] == user_id

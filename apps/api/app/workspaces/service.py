@@ -8,6 +8,7 @@ from uuid import UUID
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.audit.service import record_audit_event
 from app.auth.models import User
 from app.core.exceptions import DocuMindError
 from app.core.models import uuid7
@@ -153,6 +154,16 @@ async def create_workspace(
             )
         )
         await session.flush()
+    await record_audit_event(
+        session,
+        organization_id=organization_id,
+        actor_id=creator_user_id,
+        action="workspace.created",
+        resource_type="workspace",
+        resource_id=ws.id,
+        details={"name": ws.name, "slug": ws.slug},
+    )
+    await session.flush()
     return ws
 
 
@@ -162,6 +173,7 @@ async def update_workspace(
     organization_id: UUID,
     workspace_id: UUID,
     payload: WorkspaceUpdate,
+    actor_user_id: UUID | None = None,
 ) -> Workspace:
     ws = (
         await session.execute(
@@ -186,6 +198,15 @@ async def update_workspace(
     if payload.is_archived is not None and payload.is_archived != ws.is_archived:
         ws.is_archived = payload.is_archived
         ws.manifest_epoch += 1
+    await record_audit_event(
+        session,
+        organization_id=organization_id,
+        actor_id=actor_user_id,
+        action="workspace.updated",
+        resource_type="workspace",
+        resource_id=ws.id,
+        details={"name": ws.name, "is_archived": ws.is_archived},
+    )
     await session.flush()
     return ws
 
