@@ -46,3 +46,14 @@ documind/
 - `make lint` — Run backend (`ruff`, `mypy`) and frontend (`eslint`, `tsc`) checks.
 - `make test-unit` — Run fast deterministic unit tests (API + Web).
 - `make test-integration` — Run PostgreSQL/Redis/MinIO-backed integration tests.
+
+## API Documentation & Health Probes
+
+- Interactive OpenAPI docs: `http://localhost:8000/api/v1/docs`
+- Liveness probe: `GET /health/live`
+- Readiness probe: `GET /health/ready`
+
+## Security & Multi-Tenant Worker Notes
+
+- All API tenant queries run inside explicit transactions with `set_tenant_context(session, org_id)` and `FORCE ROW LEVEL SECURITY`.
+- Background outbox relay workers (`documind.outbox.relay_sweep`) claim batches across tenants and bind `set_tenant_context` per dispatched event.
