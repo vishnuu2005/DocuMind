@@ -72,3 +72,25 @@ def test_http_and_validation_errors_preserve_request_id() -> None:
     assert not_found.headers["X-Request-ID"] == "req_404_99"
     assert not_found.json()["error"]["code"] == "HTTP_404"
     assert not_found.json()["error"]["request_id"] == "req_404_99"
+
+
+def test_json_log_formatter_redacts_sensitive_meta_keys() -> None:
+    import json
+    import logging
+
+    from app.core.logging import JsonLogFormatter
+
+    formatter = JsonLogFormatter()
+    record = logging.LogRecord(
+        name="documind.test",
+        level=logging.INFO,
+        pathname=__file__,
+        lineno=1,
+        msg="auth event",
+        args=(),
+        exc_info=None,
+    )
+    record.meta = {"authorization": "Bearer secret", "workspace_id": "ws-1"}
+    parsed = json.loads(formatter.format(record))
+    assert parsed["meta"]["authorization"] == "[REDACTED]"
+    assert parsed["meta"]["workspace_id"] == "ws-1"

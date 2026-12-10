@@ -13,6 +13,19 @@ request_id_ctx: contextvars.ContextVar[str] = contextvars.ContextVar("request_id
 org_id_ctx: contextvars.ContextVar[str] = contextvars.ContextVar("org_id", default="-")
 
 
+_SENSITIVE_KEYS: frozenset[str] = frozenset(
+    {"authorization", "password", "token", "secret", "api_key", "cookie", "set_cookie"}
+)
+
+
+def sanitize_log_dict(data: dict[str, Any]) -> dict[str, Any]:
+    """Return a shallow copy of a log metadata dict with sensitive keys redacted."""
+    return {
+        k: ("[REDACTED]" if k.lower() in _SENSITIVE_KEYS else v)
+        for k, v in data.items()
+    }
+
+
 class JsonLogFormatter(logging.Formatter):
     """Formats log records as single-line JSON without leaking sensitive values."""
 
@@ -25,6 +38,9 @@ class JsonLogFormatter(logging.Formatter):
             "request_id": request_id_ctx.get(),
             "organization_id": org_id_ctx.get(),
         }
+        extra_meta = getattr(record, "meta", None)
+        if isinstance(extra_meta, dict):
+            payload["meta"] = sanitize_log_dict(extra_meta)
         if record.exc_info:
             payload["exception"] = self.formatException(record.exc_info)
         return json.dumps(payload, default=str)
