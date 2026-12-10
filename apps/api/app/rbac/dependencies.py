@@ -9,12 +9,10 @@ from fastapi import Depends
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.auth.dependencies import AuthPrincipal, get_current_user, get_tenant_principal
-from app.auth.models import User
+from app.auth.dependencies import AuthPrincipal, get_tenant_principal
 from app.core.database import get_db_session
 from app.core.exceptions import DocuMindError
 from app.rbac.service import get_org_role_permissions, get_role_permissions
-from app.tenancy.models import OrganizationMembership
 from app.workspaces.models import Workspace, WorkspaceMembership
 
 
@@ -93,19 +91,3 @@ def require_workspace_permission(permission_code: str) -> Callable[..., object]:
         return principal
 
     return _dependency
-
-
-async def list_user_organizations(
-    user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db_session),
-) -> list[OrganizationMembership]:
-    """List organizations the current user belongs to (global user scope)."""
-    rows = (
-        await session.execute(
-            select(OrganizationMembership).where(
-                OrganizationMembership.user_id == user.id,
-                OrganizationMembership.status == "active",
-            )
-        )
-    ).scalars().all()
-    return list(rows)
