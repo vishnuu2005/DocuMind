@@ -13,17 +13,25 @@ export function WorkspaceSwitcher() {
   const activeWorkspace = useWorkspaceStore((s) => s.activeWorkspace);
   const setActiveWorkspace = useWorkspaceStore((s) => s.setActiveWorkspace);
 
-  const { data: workspaces = [] } = useQuery({
+  const { data: workspaces = [], isLoading, isError } = useQuery({
     queryKey: ["workspaces", orgId],
     queryFn: () => apiFetch<WorkspaceOut[]>("/workspaces"),
     enabled: Boolean(orgId && accessToken),
   });
 
   useEffect(() => {
-    if (!activeWorkspace && workspaces.length > 0) {
+    if (isLoading) return;
+    if (workspaces.length === 0) {
+      if (activeWorkspace !== null) {
+        setActiveWorkspace(null);
+      }
+      return;
+    }
+    const belongsToOrg = activeWorkspace && workspaces.some((w) => w.id === activeWorkspace.id);
+    if (!belongsToOrg) {
       setActiveWorkspace(workspaces[0]);
     }
-  }, [activeWorkspace, workspaces, setActiveWorkspace]);
+  }, [activeWorkspace, isLoading, workspaces, setActiveWorkspace]);
 
   return (
     <div className="space-y-1">
@@ -40,7 +48,11 @@ export function WorkspaceSwitcher() {
         }}
         className="h-9 w-full rounded-md border border-slate-300 bg-white px-2.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
       >
-        {workspaces.length === 0 ? (
+        {isError ? (
+          <option value="">Failed to load workspaces</option>
+        ) : isLoading ? (
+          <option value="">Loading workspaces...</option>
+        ) : workspaces.length === 0 ? (
           <option value="">No workspaces yet</option>
         ) : (
           workspaces.map((ws) => (

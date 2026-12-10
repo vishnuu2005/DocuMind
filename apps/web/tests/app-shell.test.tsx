@@ -117,4 +117,38 @@ describe("AppShell, WorkspaceSwitcher & RoleGate", () => {
       expect(qc.getQueryData(["workspaces", "org-1"])).toBeUndefined();
     });
   });
+
+  it("replaces stale activeWorkspace when organization workspaces load", async () => {
+    useAuthStore.getState().setSession("tok", {
+      id: "u1",
+      email: "owner@acme.com",
+      full_name: "Owner User",
+      is_active: true,
+      active_organization: { id: "org-1", name: "Acme", slug: "acme", org_role: "owner" },
+    });
+    useWorkspaceStore.getState().setActiveWorkspace({
+      id: "ws-stale-from-other-org",
+      organization_id: "org-old",
+      name: "Old Org WS",
+      slug: "old-org-ws",
+      description: null,
+      is_archived: false,
+      require_approval: true,
+      perm_epoch: 1,
+      manifest_epoch: 1,
+    });
+
+    const qc = new QueryClient();
+    render(
+      <QueryClientProvider client={qc}>
+        <AppShell>
+          <div>Main Body</div>
+        </AppShell>
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => {
+      expect(useWorkspaceStore.getState().activeWorkspace?.id).toBe("ws-1");
+    });
+  });
 });
