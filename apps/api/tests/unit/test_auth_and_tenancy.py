@@ -372,3 +372,27 @@ async def test_leave_organization_rejects_last_owner(api_client: AsyncClient) ->
     )
     assert resp.status_code == 409
     assert resp.json()["error"]["code"] == "LAST_OWNER_REQUIRED"
+
+
+async def test_organization_settings_json_merges_keys(api_client: AsyncClient) -> None:
+    token, org_id, _ = await _register_org_owner(
+        api_client,
+        email="settings-merge@acme.com",
+        org_name="Settings Merge",
+    )
+    headers = {"Authorization": f"Bearer {token}", "X-Organization-ID": org_id}
+
+    first = await api_client.patch(
+        "/api/v1/organizations/current",
+        headers=headers,
+        json={"settings_json": {"retention_days": 90, "sso_enabled": False}},
+    )
+    assert first.status_code == 200
+
+    second = await api_client.patch(
+        "/api/v1/organizations/current",
+        headers=headers,
+        json={"settings_json": {"sso_enabled": True}},
+    )
+    assert second.status_code == 200
+    assert second.json()["settings_json"] == {"retention_days": 90, "sso_enabled": True}
