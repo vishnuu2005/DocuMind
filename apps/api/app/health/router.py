@@ -25,7 +25,10 @@ async def liveness() -> dict[str, str]:
 @router.get(
     "/health/ready",
     summary="Readiness probe",
-    description="Application readiness probe verifying database connectivity before serving traffic.",
+    description=(
+        "Application readiness probe verifying database connectivity "
+        "before serving traffic."
+    ),
 )
 async def readiness(
     session: AsyncSession = Depends(get_db_session),

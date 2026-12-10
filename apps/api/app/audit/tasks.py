@@ -17,7 +17,12 @@ from app.audit.outbox import (
     mark_outbox_retry_or_dead_letter,
 )
 from app.core.config import get_settings
-from app.core.database import dispose_engine, get_session_factory, set_tenant_context, tenant_transaction
+from app.core.database import (
+    dispose_engine,
+    get_session_factory,
+    set_tenant_context,
+    tenant_transaction,
+)
 
 logger = logging.getLogger(__name__)
 

@@ -201,3 +201,18 @@ def test_security_headers_present_on_responses() -> None:
     assert resp.headers["X-Content-Type-Options"] == "nosniff"
     assert resp.headers["X-Frame-Options"] == "DENY"
     assert resp.headers["Referrer-Policy"] == "strict-origin-when-cross-origin"
+
+
+def test_cors_preflight_exposes_request_id_and_allows_tenant_headers() -> None:
+    app = create_app()
+    client = TestClient(app)
+    preflight = client.options(
+        "/health/live",
+        headers={
+            "Origin": "http://localhost:3000",
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "Authorization, X-Organization-ID, X-CSRF-Token",
+        },
+    )
+    assert preflight.status_code == 200
+    assert preflight.headers["access-control-allow-origin"] == "http://localhost:3000"

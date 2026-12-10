@@ -171,7 +171,10 @@ async def logout(
     "/me",
     response_model=UserSummary,
     summary="Get current user profile",
-    description="Return the authenticated user summary and active organization from the validated Bearer access token.",
+    description=(
+        "Return the authenticated user summary and active organization "
+        "from the validated Bearer access token."
+    ),
 )
 async def me(
     request: Request,
