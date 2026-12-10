@@ -31,6 +31,7 @@ from app.core.security import (
 from app.tenancy.models import Organization, OrganizationMembership
 
 _SLUG_RE = re.compile(r"[^a-z0-9]+")
+_DUMMY_PASSWORD_HASH = hash_password("documind-timing-mitigation-dummy-secret")
 
 
 def slugify_org_name(name: str) -> str:
@@ -161,11 +162,9 @@ async def authenticate_user(
     user = (
         await session.execute(select(User).where(User.email == normalized_email))
     ).scalar_one_or_none()
-    if (
-        user is None
-        or not user.password_hash
-        or not verify_password(payload.password, user.password_hash)
-    ):
+    candidate_hash = user.password_hash if user and user.password_hash else _DUMMY_PASSWORD_HASH
+    password_ok = verify_password(payload.password, candidate_hash)
+    if user is None or not user.password_hash or not password_ok:
         raise DocuMindError(
             status_code=401,
             code="INVALID_CREDENTIALS",
