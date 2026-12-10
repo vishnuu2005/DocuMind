@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert, Label } from "@/components/ui/feedback";
@@ -14,19 +14,32 @@ function AcceptInviteForm() {
   const [token, setToken] = useState(params.get("token") ?? "");
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const redirectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (redirectTimerRef.current !== null) {
+        clearTimeout(redirectTimerRef.current);
+      }
+    };
+  }, []);
 
   async function handleAccept(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    setSubmitting(true);
     try {
       await apiFetch("/invitations/accept", {
         method: "POST",
         body: JSON.stringify({ token }),
       });
       setSuccess(true);
-      setTimeout(() => router.push("/dashboard"), 600);
+      redirectTimerRef.current = setTimeout(() => router.push("/dashboard"), 600);
     } catch (err) {
       setError(err instanceof ApiClientError ? err.message : "Failed to accept invitation");
+    } finally {
+      setSubmitting(false);
     }
   }
 
@@ -50,8 +63,8 @@ function AcceptInviteForm() {
               required
             />
           </div>
-          <Button type="submit" className="w-full">
-            Accept Invitation
+          <Button type="submit" className="w-full" disabled={submitting}>
+            {submitting ? "Accepting..." : "Accept Invitation"}
           </Button>
         </form>
       </CardContent>
