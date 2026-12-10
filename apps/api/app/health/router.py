@@ -12,13 +12,21 @@ from app.core.exceptions import DocuMindError
 router = APIRouter(tags=["health"])
 
 
-@router.get("/health/live")
+@router.get(
+    "/health/live",
+    summary="Liveness probe",
+    description="Lightweight process liveness check returning HTTP 200 when the API process is up.",
+)
 async def liveness() -> dict[str, str]:
     """Process liveness check."""
     return {"status": "ok"}
 
 
-@router.get("/health/ready")
+@router.get(
+    "/health/ready",
+    summary="Readiness probe",
+    description="Application readiness probe verifying database connectivity before serving traffic.",
+)
 async def readiness(
     session: AsyncSession = Depends(get_db_session),
 ) -> dict[str, str]:
