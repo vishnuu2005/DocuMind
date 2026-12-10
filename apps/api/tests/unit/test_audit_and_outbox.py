@@ -224,3 +224,43 @@ async def test_audit_logs_endpoint_supports_action_and_resource_filters(
     )
     assert empty.status_code == 200
     assert empty.json() == []
+
+
+async def test_outbox_list_supports_limit_and_offset(api_client: object) -> None:
+    from httpx import AsyncClient
+
+    client: AsyncClient = api_client  # type: ignore[assignment]
+    reg = await client.post(
+        "/api/v1/auth/register",
+        json={
+            "email": "outboxpage@corp.com",
+            "password": "StrongPassword!123",
+            "full_name": "Outbox Page",
+            "organization_name": "Outbox Page Org",
+        },
+    )
+    assert reg.status_code == 201
+    token = reg.json()["access_token"]
+    user_id = reg.json()["user"]["id"]
+    org_id = reg.json()["user"]["active_organization"]["id"]
+    headers = {"Authorization": f"Bearer {token}", "X-Organization-ID": org_id}
+
+    ws = await client.post("/api/v1/workspaces", headers=headers, json={"name": "OutboxWS"})
+    assert ws.status_code == 201
+    ws_id = ws.json()["id"]
+
+    roles = await client.get("/api/v1/roles", headers=headers)
+    ws_role = next(r for r in roles.json() if r["scope"] == "workspace")
+    await client.patch(
+        f"/api/v1/workspaces/{ws_id}/members/{user_id}",
+        headers=headers,
+        json={"role_id": ws_role["id"]},
+    )
+
+    page1 = await client.get("/api/v1/admin/outbox?limit=1&offset=0", headers=headers)
+    assert page1.status_code == 200
+    assert len(page1.json()) == 1
+
+    page2 = await client.get("/api/v1/admin/outbox?limit=1&offset=1", headers=headers)
+    assert page2.status_code == 200
+    assert page2.json() == []

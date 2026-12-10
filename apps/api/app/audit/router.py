@@ -80,6 +80,8 @@ async def list_audit_logs(
 @router.get("/outbox", response_model=list[OutboxEventOut])
 async def list_outbox_events(
     status_filter: str | None = Query(default=None, alias="status"),
+    limit: int = Query(default=50, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
     principal: AuthPrincipal = Depends(require_org_permission("org:manage")),
     session: AsyncSession = Depends(get_db_session),
 ) -> list[OutboxEventOut]:
@@ -88,7 +90,11 @@ async def list_outbox_events(
     if status_filter is not None:
         stmt = stmt.where(OutboxEvent.status == status_filter)
     rows = (
-        (await session.execute(stmt.order_by(OutboxEvent.created_at.desc()).limit(100)))
+        (
+            await session.execute(
+                stmt.order_by(OutboxEvent.created_at.desc()).limit(limit).offset(offset)
+            )
+        )
         .scalars()
         .all()
     )
