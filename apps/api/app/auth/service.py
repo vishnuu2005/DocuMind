@@ -244,9 +244,10 @@ async def rotate_refresh_token(
 ) -> tuple[TokenResponse, str]:
     """Rotate refresh token; revoke entire family + bump auth_epoch on reuse detection."""
     token_hash = hash_token(raw_refresh_token)
-    token_row = (
-        await session.execute(select(RefreshToken).where(RefreshToken.token_hash == token_hash))
-    ).scalar_one_or_none()
+    stmt = select(RefreshToken).where(RefreshToken.token_hash == token_hash)
+    if session.bind is not None and session.bind.dialect.name == "postgresql":
+        stmt = stmt.with_for_update()
+    token_row = (await session.execute(stmt)).scalar_one_or_none()
 
     if token_row is None:
         raise DocuMindError(
@@ -319,9 +320,10 @@ async def revoke_refresh_token_family(session: AsyncSession, raw_refresh_token: 
     if not raw_refresh_token:
         return
     token_hash = hash_token(raw_refresh_token)
-    token_row = (
-        await session.execute(select(RefreshToken).where(RefreshToken.token_hash == token_hash))
-    ).scalar_one_or_none()
+    stmt = select(RefreshToken).where(RefreshToken.token_hash == token_hash)
+    if session.bind is not None and session.bind.dialect.name == "postgresql":
+        stmt = stmt.with_for_update()
+    token_row = (await session.execute(stmt)).scalar_one_or_none()
     if token_row is None:
         return
     await session.execute(
