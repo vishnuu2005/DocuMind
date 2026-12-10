@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from fastapi import FastAPI, HTTPException
+from fastapi.exceptions import RequestValidationError
 from fastapi.testclient import TestClient
 
 from app.core.exceptions import DocuMindError
@@ -114,3 +115,27 @@ def test_http_exception_forwards_custom_headers() -> None:
     assert resp.headers["X-RateLimit-Remaining"] == "0"
     assert resp.json()["error"]["code"] == "HTTP_429"
     assert resp.json()["error"]["message"] == "Too many requests"
+
+
+def test_validation_error_serializes_exception_ctx() -> None:
+    app: FastAPI = create_app()
+
+    @app.get("/raw-validation-exc")
+    async def raw_validation_exc() -> None:
+        raise RequestValidationError(
+            [
+                {
+                    "loc": ("query", "q"),
+                    "msg": "Invalid query",
+                    "type": "value_error",
+                    "ctx": {"error": ValueError("non-json-exception")},
+                }
+            ]
+        )
+
+    client = TestClient(app)
+    raw_resp = client.get("/raw-validation-exc")
+    assert raw_resp.status_code == 422
+    body = raw_resp.json()
+    assert body["error"]["code"] == "VALIDATION_ERROR"
+    assert body["error"]["details"]["errors"][0]["ctx"]["error"] == "non-json-exception"
