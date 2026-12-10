@@ -41,12 +41,14 @@ export function WorkspaceSwitcher() {
       <select
         id="workspace-select"
         aria-label="Active workspace"
+        aria-busy={isLoading}
+        disabled={isLoading || workspaces.length === 0}
         value={activeWorkspace?.id ?? ""}
         onChange={(e) => {
           const next = workspaces.find((w) => w.id === e.target.value) ?? null;
           setActiveWorkspace(next);
         }}
-        className="h-9 w-full rounded-md border border-slate-300 bg-white px-2.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
+        className="h-9 w-full rounded-md border border-slate-300 bg-white px-2.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600 disabled:cursor-not-allowed disabled:opacity-50"
       >
         {isError ? (
           <option value="">Failed to load workspaces</option>

@@ -182,4 +182,17 @@ describe("AppShell, WorkspaceSwitcher & RoleGate", () => {
       "false",
     );
   });
+
+  it("disables workspace selector when no workspaces exist", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify([]), { status: 200 })));
+    const qc = new QueryClient();
+    render(
+      <QueryClientProvider client={qc}>
+        <AppShell>
+          <div>Main Body</div>
+        </AppShell>
+      </QueryClientProvider>,
+    );
+    expect(screen.getByLabelText("Active workspace")).toBeDisabled();
+  });
 });
