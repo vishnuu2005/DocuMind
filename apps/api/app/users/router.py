@@ -182,7 +182,14 @@ async def accept_invitation(
             )
         )
     ).scalar_one_or_none()
-    if existing_member is None:
+    if existing_member is not None:
+        if existing_member.status == "suspended":
+            raise DocuMindError(
+                status_code=403,
+                code="MEMBER_SUSPENDED",
+                message="Your membership in this organization is suspended.",
+            )
+    else:
         session.add(
             OrganizationMembership(
                 organization_id=inv.organization_id,

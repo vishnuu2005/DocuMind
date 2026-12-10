@@ -121,3 +121,70 @@ def test_validate_upload_metadata() -> None:
     with pytest.raises(DocuMindError) as too_large:
         validate_upload_metadata(content_type="text/plain", size_bytes=200, max_bytes=100)
     assert too_large.value.status_code == 413
+
+
+async def test_suspended_member_cannot_accept_invitation(api_client: AsyncClient) -> None:
+    owner = await api_client.post(
+        "/api/v1/auth/register",
+        json={
+            "email": "susp-owner@acme.com",
+            "password": "StrongPassword!123",
+            "full_name": "Susp Owner",
+            "organization_name": "Susp Org",
+        },
+    )
+    assert owner.status_code == 201
+    owner_token = owner.json()["access_token"]
+    org_id = owner.json()["user"]["active_organization"]["id"]
+    owner_headers = {"Authorization": f"Bearer {owner_token}", "X-Organization-ID": org_id}
+
+    inv1 = await api_client.post(
+        "/api/v1/organizations/current/invitations",
+        headers=owner_headers,
+        json={"email": "susp-member@acme.com", "org_role": "member"},
+    )
+    assert inv1.status_code == 201
+    tok1 = inv1.json()["invite_token"]
+
+    member = await api_client.post(
+        "/api/v1/auth/register",
+        json={
+            "email": "susp-member@acme.com",
+            "password": "StrongPassword!123",
+            "full_name": "Susp Member",
+            "organization_name": "Personal Org",
+        },
+    )
+    assert member.status_code == 201
+    member_id = member.json()["user"]["id"]
+    member_token = member.json()["access_token"]
+
+    acc1 = await api_client.post(
+        "/api/v1/invitations/accept",
+        headers={"Authorization": f"Bearer {member_token}"},
+        json={"token": tok1},
+    )
+    assert acc1.status_code == 200
+
+    suspend_resp = await api_client.patch(
+        f"/api/v1/organizations/current/members/{member_id}",
+        headers=owner_headers,
+        json={"status": "suspended"},
+    )
+    assert suspend_resp.status_code == 200
+
+    inv2 = await api_client.post(
+        "/api/v1/organizations/current/invitations",
+        headers=owner_headers,
+        json={"email": "susp-member@acme.com", "org_role": "member"},
+    )
+    assert inv2.status_code == 201
+    tok2 = inv2.json()["invite_token"]
+
+    acc2 = await api_client.post(
+        "/api/v1/invitations/accept",
+        headers={"Authorization": f"Bearer {member_token}"},
+        json={"token": tok2},
+    )
+    assert acc2.status_code == 403
+    assert acc2.json()["error"]["code"] == "MEMBER_SUSPENDED"
