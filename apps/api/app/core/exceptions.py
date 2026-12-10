@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from typing import Any
 
 from fastapi import FastAPI, HTTPException, Request, status
@@ -10,6 +11,8 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from app.core.logging import request_id_ctx
+
+logger = logging.getLogger(__name__)
 
 
 class DocuMindError(Exception):
@@ -35,12 +38,13 @@ def build_error_payload(
     code: str,
     message: str,
     details: dict[str, Any] | None = None,
+    request_id: str | None = None,
 ) -> dict[str, Any]:
     return {
         "error": {
             "code": code,
             "message": message,
-            "request_id": request_id_ctx.get(),
+            "request_id": request_id or request_id_ctx.get(),
             "details": details or {},
         }
     }
@@ -83,5 +87,20 @@ def register_exception_handlers(app: FastAPI) -> None:
                 code="VALIDATION_ERROR",
                 message="Request validation failed.",
                 details={"errors": sanitized_errors},
+            ),
+        )
+
+    @app.exception_handler(Exception)
+    async def handle_unhandled_error(request: Request, exc: Exception) -> JSONResponse:
+        logger.exception("Unhandled application error: %s", type(exc).__name__)
+        req_id = request_id_ctx.get()
+        if req_id == "-":
+            req_id = request.headers.get("X-Request-ID") or "-"
+        return JSONResponse(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            content=build_error_payload(
+                code="INTERNAL_SERVER_ERROR",
+                message="An unexpected internal error occurred.",
+                request_id=req_id,
             ),
         )

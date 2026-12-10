@@ -139,3 +139,23 @@ def test_validation_error_serializes_exception_ctx() -> None:
     body = raw_resp.json()
     assert body["error"]["code"] == "VALIDATION_ERROR"
     assert body["error"]["details"]["errors"][0]["ctx"]["error"] == "non-json-exception"
+
+
+def test_unhandled_exception_returns_standard_error_envelope() -> None:
+    app: FastAPI = create_app()
+
+    @app.get("/crash")
+    async def crash() -> None:
+        raise RuntimeError("sensitive internal detail")
+
+    client = TestClient(app, raise_server_exceptions=False)
+    resp = client.get("/crash", headers={"X-Request-ID": "req_crash_999"})
+    assert resp.status_code == 500
+    assert resp.json() == {
+        "error": {
+            "code": "INTERNAL_SERVER_ERROR",
+            "message": "An unexpected internal error occurred.",
+            "request_id": "req_crash_999",
+            "details": {},
+        }
+    }
