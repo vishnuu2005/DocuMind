@@ -16,6 +16,7 @@ from app.core.exceptions import DocuMindError
 from app.rbac.dependencies import require_org_permission
 from app.rbac.models import Permission, Role, RolePermission
 from app.rbac.service import bump_epochs_for_role_mutation
+from app.workspaces.models import WorkspaceMembership
 
 router = APIRouter(prefix="/roles", tags=["rbac"])
 
@@ -222,3 +223,44 @@ async def replace_role_permissions(
         is_system=role.is_system,
         permissions=sorted(p.code for p in perms),
     )
+
+
+@router.delete("/{role_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_custom_role(
+    role_id: UUID,
+    principal: AuthPrincipal = Depends(require_org_permission("org:manage")),
+    session: AsyncSession = Depends(get_db_session),
+) -> None:
+    """Delete an unused custom organization role."""
+    assert principal.organization_id is not None
+    role = (
+        await session.execute(
+            select(Role).where(
+                Role.id == role_id,
+                Role.organization_id == principal.organization_id,
+                Role.is_system.is_(False),
+            )
+        )
+    ).scalar_one_or_none()
+    if role is None:
+        raise DocuMindError(
+            status_code=404,
+            code="ROLE_NOT_FOUND",
+            message="Custom organization role not found.",
+        )
+
+    in_use = (
+        await session.execute(
+            select(WorkspaceMembership.id).where(WorkspaceMembership.role_id == role.id)
+        )
+    ).first()
+    if in_use is not None:
+        raise DocuMindError(
+            status_code=409,
+            code="ROLE_IN_USE",
+            message="Cannot delete a role that is still assigned to workspace members.",
+        )
+
+    await session.execute(delete(RolePermission).where(RolePermission.role_id == role.id))
+    await session.delete(role)
+    await session.flush()
