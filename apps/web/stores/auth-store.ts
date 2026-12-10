@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import type { UserSummary } from "@/types/api";
+import type { OrganizationSummary, UserSummary } from "@/types/api";
 
 interface AuthState {
   accessToken: string | null;
@@ -7,6 +7,7 @@ interface AuthState {
   activeOrganizationId: string | null;
   setSession: (token: string, user: UserSummary) => void;
   setActiveOrganizationId: (orgId: string) => void;
+  setActiveOrganization: (org: OrganizationSummary) => void;
   clearSession: () => void;
 }
 
@@ -21,6 +22,11 @@ export const useAuthStore = create<AuthState>((set) => ({
       activeOrganizationId: user.active_organization?.id ?? null,
     }),
   setActiveOrganizationId: (orgId) => set({ activeOrganizationId: orgId }),
+  setActiveOrganization: (org) =>
+    set((state) => ({
+      activeOrganizationId: org.id,
+      user: state.user ? { ...state.user, active_organization: org } : null,
+    })),
   clearSession: () =>
     set({
       accessToken: null,
