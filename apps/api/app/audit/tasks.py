@@ -3,18 +3,23 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 import socket
 from typing import Any
+from uuid import UUID
 
 from celery import Celery
 
 from app.audit.outbox import (
     claim_outbox_batch,
+    consume_event_idempotently,
     mark_outbox_published,
     mark_outbox_retry_or_dead_letter,
 )
 from app.core.config import get_settings
-from app.core.database import dispose_engine, get_session_factory, set_tenant_context
+from app.core.database import dispose_engine, get_session_factory, set_tenant_context, tenant_transaction
+
+logger = logging.getLogger(__name__)
 
 _settings = get_settings()
 
@@ -72,3 +77,54 @@ def relay_outbox_sweep() -> dict[str, Any]:
     """Periodic task sweeping pending outbox events."""
     count = asyncio.run(_run_sweep())
     return {"dispatched": count}
+
+
+async def _handle_dispatched_event(
+    *,
+    event_id: str,
+    organization_id: str,
+    event_type: str,
+    idempotency_key: str,
+) -> bool:
+    org_uuid = UUID(organization_id)
+    ev_uuid = UUID(event_id)
+
+    async def _noop_handler() -> None:
+        logger.info(
+            "Processed outbox event",
+            extra={
+                "event_id": event_id,
+                "event_type": event_type,
+                "idempotency_key": idempotency_key,
+            },
+        )
+
+    async with tenant_transaction(org_uuid, session_factory=get_session_factory()) as session:
+        return await consume_event_idempotently(
+            session,
+            consumer_name="outbox.dispatch",
+            event_id=ev_uuid,
+            handler=_noop_handler,
+        )
+
+
+@celery_app.task(name="documind.outbox.dispatch")  # type: ignore[untyped-decorator]
+def dispatch_outbox_event(
+    *,
+    event_id: str,
+    organization_id: str,
+    event_type: str,
+    idempotency_key: str,
+    payload: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Idempotent Celery consumer for dispatched transactional outbox events."""
+    _ = payload
+    processed = asyncio.run(
+        _handle_dispatched_event(
+            event_id=event_id,
+            organization_id=organization_id,
+            event_type=event_type,
+            idempotency_key=idempotency_key,
+        )
+    )
+    return {"processed": processed, "event_id": event_id}

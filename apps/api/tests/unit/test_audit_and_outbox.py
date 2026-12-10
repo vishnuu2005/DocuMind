@@ -289,3 +289,30 @@ def test_relay_outbox_sweep_runs_repeatedly_across_event_loops(monkeypatch: obje
     assert outbox_tasks.relay_outbox_sweep() == {"dispatched": 0}
     assert calls == 2
     assert disposals == 2
+
+
+async def test_outbox_dispatch_task_is_registered_and_idempotent(
+    db_session_factory: async_sessionmaker[AsyncSession],
+    monkeypatch: object,
+) -> None:
+    from app.audit import tasks as outbox_tasks
+
+    assert "documind.outbox.dispatch" in outbox_tasks.celery_app.tasks
+    monkeypatch.setattr(outbox_tasks, "get_session_factory", lambda: db_session_factory)  # type: ignore[attr-defined]
+
+    org_id = uuid.uuid4()
+    ev_id = uuid.uuid4()
+    first = await outbox_tasks._handle_dispatched_event(
+        event_id=str(ev_id),
+        organization_id=str(org_id),
+        event_type="workspace.created",
+        idempotency_key="k1",
+    )
+    second = await outbox_tasks._handle_dispatched_event(
+        event_id=str(ev_id),
+        organization_id=str(org_id),
+        event_type="workspace.created",
+        idempotency_key="k1",
+    )
+    assert first is True
+    assert second is False
