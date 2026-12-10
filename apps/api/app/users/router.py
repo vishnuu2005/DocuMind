@@ -3,12 +3,10 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
-from typing import Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, status
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -22,35 +20,15 @@ from app.core.security import generate_opaque_token, hash_token
 from app.rbac.dependencies import require_org_permission
 from app.tenancy.models import Organization, OrganizationMembership
 from app.users.models import Invitation
+from app.users.schemas import (
+    AcceptInvitationRequest,
+    CreateInvitationRequest,
+    InvitationCreatedOut,
+    InvitationOut,
+    UserProfileUpdate,
+)
 
 router = APIRouter(tags=["users", "invitations"])
-
-
-class UserProfileUpdate(BaseModel):
-    full_name: str = Field(min_length=2, max_length=200)
-
-
-class CreateInvitationRequest(BaseModel):
-    email: EmailStr
-    org_role: Literal["admin", "member"] = "member"
-    expires_in_hours: int = Field(default=72, ge=1, le=336)
-
-
-class InvitationOut(BaseModel):
-    id: UUID
-    organization_id: UUID
-    email: str
-    org_role: str
-    status: str
-    expires_at: datetime
-
-
-class InvitationCreatedOut(InvitationOut):
-    invite_token: str
-
-
-class AcceptInvitationRequest(BaseModel):
-    token: str = Field(min_length=16, max_length=256)
 
 
 @router.get(
