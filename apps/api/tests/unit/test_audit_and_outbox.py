@@ -264,3 +264,28 @@ async def test_outbox_list_supports_limit_and_offset(api_client: object) -> None
     page2 = await client.get("/api/v1/admin/outbox?limit=1&offset=1", headers=headers)
     assert page2.status_code == 200
     assert page2.json() == []
+
+
+def test_relay_outbox_sweep_runs_repeatedly_across_event_loops(monkeypatch: object) -> None:
+    from app.audit import tasks as outbox_tasks
+
+    calls = 0
+
+    async def _fake_relay() -> int:
+        nonlocal calls
+        calls += 1
+        return 0
+
+    disposals = 0
+
+    async def _fake_dispose() -> None:
+        nonlocal disposals
+        disposals += 1
+
+    monkeypatch.setattr(outbox_tasks, "relay_pending_outbox_once", _fake_relay)  # type: ignore[attr-defined]
+    monkeypatch.setattr(outbox_tasks, "dispose_engine", _fake_dispose)  # type: ignore[attr-defined]
+
+    assert outbox_tasks.relay_outbox_sweep() == {"dispatched": 0}
+    assert outbox_tasks.relay_outbox_sweep() == {"dispatched": 0}
+    assert calls == 2
+    assert disposals == 2

@@ -52,6 +52,15 @@ def get_session_factory() -> async_sessionmaker[AsyncSession]:
     return _session_factory
 
 
+async def dispose_engine() -> None:
+    """Dispose the cached async engine and reset the session factory."""
+    global _engine, _session_factory
+    if _engine is not None:
+        await _engine.dispose()
+        _engine = None
+        _session_factory = None
+
+
 async def set_tenant_context(session: AsyncSession, organization_id: UUID) -> None:
     """Bind app.current_org_id strictly for the active transaction (ADR-002)."""
     if not isinstance(organization_id, UUID):

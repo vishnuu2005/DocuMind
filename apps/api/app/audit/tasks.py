@@ -14,7 +14,7 @@ from app.audit.outbox import (
     mark_outbox_retry_or_dead_letter,
 )
 from app.core.config import get_settings
-from app.core.database import get_session_factory, set_tenant_context
+from app.core.database import dispose_engine, get_session_factory, set_tenant_context
 
 _settings = get_settings()
 
@@ -60,8 +60,15 @@ async def relay_pending_outbox_once(worker_id: str | None = None) -> int:
     return dispatched
 
 
+async def _run_sweep() -> int:
+    try:
+        return await relay_pending_outbox_once()
+    finally:
+        await dispose_engine()
+
+
 @celery_app.task(name="documind.outbox.relay_sweep")  # type: ignore[untyped-decorator]
 def relay_outbox_sweep() -> dict[str, Any]:
     """Periodic task sweeping pending outbox events."""
-    count = asyncio.run(relay_pending_outbox_once())
+    count = asyncio.run(_run_sweep())
     return {"dispatched": count}
