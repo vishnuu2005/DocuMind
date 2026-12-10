@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { RoleGate } from "@/components/auth/role-gate";
 import { AppShell } from "@/components/layout/app-shell";
@@ -76,5 +77,44 @@ describe("AppShell, WorkspaceSwitcher & RoleGate", () => {
       </RoleGate>,
     );
     expect(screen.getByText("Admin Action")).toBeInTheDocument();
+  });
+
+  it("clears auth, workspace store, and query cache on sign out", async () => {
+    const user = userEvent.setup();
+    useAuthStore.getState().setSession("tok", {
+      id: "u1",
+      email: "owner@acme.com",
+      full_name: "Owner User",
+      is_active: true,
+      active_organization: { id: "org-1", name: "Acme", slug: "acme", org_role: "owner" },
+    });
+    useWorkspaceStore.getState().setActiveWorkspace({
+      id: "ws-1",
+      organization_id: "org-1",
+      name: "Engineering",
+      slug: "engineering",
+      description: null,
+      is_archived: false,
+      require_approval: true,
+      perm_epoch: 1,
+      manifest_epoch: 1,
+    });
+
+    const qc = new QueryClient();
+    qc.setQueryData(["workspaces", "org-1"], [{ id: "ws-1" }]);
+    render(
+      <QueryClientProvider client={qc}>
+        <AppShell>
+          <div>Body</div>
+        </AppShell>
+      </QueryClientProvider>,
+    );
+
+    await user.click(screen.getByRole("button", { name: /sign out/i }));
+    await waitFor(() => {
+      expect(useAuthStore.getState().accessToken).toBeNull();
+      expect(useWorkspaceStore.getState().activeWorkspace).toBeNull();
+      expect(qc.getQueryData(["workspaces", "org-1"])).toBeUndefined();
+    });
   });
 });

@@ -1,5 +1,6 @@
 "use client";
 
+import { useQueryClient } from "@tanstack/react-query";
 import { Building2, LayoutDashboard, LogOut, Settings, ShieldCheck, UserCircle } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -11,10 +12,12 @@ import { Button } from "@/components/ui/button";
 import { apiFetch } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/stores/auth-store";
+import { useWorkspaceStore } from "@/stores/workspace-store";
 
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
+  const queryClient = useQueryClient();
   const user = useAuthStore((s) => s.user);
   const clearSession = useAuthStore((s) => s.clearSession);
 
@@ -25,6 +28,8 @@ export function AppShell({ children }: { children: ReactNode }) {
       // Clear local session regardless
     } finally {
       clearSession();
+      useWorkspaceStore.getState().setActiveWorkspace(null);
+      queryClient.clear();
       router.push("/login");
     }
   }
