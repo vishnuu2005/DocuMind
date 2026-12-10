@@ -317,3 +317,18 @@ async def test_organization_update_records_audit_event(api_client: AsyncClient) 
     assert len(events) == 1
     assert events[0]["actor_id"] == user_id
     assert events[0]["details"]["name"] == "Org Audit Renamed"
+
+
+def test_register_rejects_whitespace_only_password() -> None:
+    import pytest
+    from pydantic import ValidationError
+
+    from app.auth.schemas import RegisterRequest
+
+    with pytest.raises(ValidationError, match="whitespace-only"):
+        RegisterRequest(
+            email="blankpass@acme.com",
+            password="            ",
+            full_name="Blank Pass",
+            organization_name="Blank Pass Org",
+        )
