@@ -21,6 +21,7 @@ export default function OrganizationSettingsPage() {
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteRole, setInviteRole] = useState<"member" | "admin">("member");
   const [createdToken, setCreatedToken] = useState<string | null>(null);
+  const [copiedToken, setCopiedToken] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const {
@@ -52,6 +53,7 @@ export default function OrganizationSettingsPage() {
     onSuccess: (created) => {
       setInviteEmail("");
       setError(null);
+      setCopiedToken(false);
       setCreatedToken(created.invite_token ?? null);
       queryClient.invalidateQueries({ queryKey: ["org-invitations", orgId] });
     },
@@ -153,8 +155,22 @@ export default function OrganizationSettingsPage() {
             </form>
             {error && <Alert variant="destructive" className="mt-3">{error}</Alert>}
             {createdToken && (
-              <Alert variant="success" className="mt-3">
-                Invitation created. Single-use token: <code className="font-mono">{createdToken}</code>
+              <Alert variant="success" className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                <span>
+                  Invitation created. Single-use token:{" "}
+                  <code className="font-mono">{createdToken}</code>
+                </span>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={async () => {
+                    await navigator.clipboard?.writeText(createdToken);
+                    setCopiedToken(true);
+                  }}
+                >
+                  {copiedToken ? "Copied!" : "Copy Token"}
+                </Button>
               </Alert>
             )}
           </CardContent>
