@@ -1,7 +1,16 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { Building2, LayoutDashboard, LogOut, Settings, ShieldCheck, UserCircle } from "lucide-react";
+import {
+  Building2,
+  LayoutDashboard,
+  LogOut,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Settings,
+  ShieldCheck,
+  UserCircle,
+} from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import type { ReactNode } from "react";
@@ -20,6 +29,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const user = useAuthStore((s) => s.user);
   const clearSession = useAuthStore((s) => s.clearSession);
+  const sidebarCollapsed = useWorkspaceStore((s) => s.sidebarCollapsed);
+  const toggleSidebar = useWorkspaceStore((s) => s.toggleSidebar);
 
   async function handleLogout() {
     try {
@@ -41,13 +52,37 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="flex min-h-screen bg-slate-50">
-      <aside className="flex w-64 flex-col border-r border-slate-200 bg-white p-4">
+      <aside
+        className={cn(
+          "flex flex-col border-r border-slate-200 bg-white p-4 transition-all",
+          sidebarCollapsed ? "w-20" : "w-64",
+        )}
+      >
         <div className="mb-6 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <ShieldCheck className="h-6 w-6 text-blue-700" aria-hidden="true" />
-            <span className="text-lg font-bold tracking-tight text-slate-900">DocuMind</span>
+            <ShieldCheck className="h-6 w-6 shrink-0 text-blue-700" aria-hidden="true" />
+            {!sidebarCollapsed && (
+              <span className="text-lg font-bold tracking-tight text-slate-900">DocuMind</span>
+            )}
           </div>
-          <Badge variant="secondary">M1</Badge>
+          <div className="flex items-center gap-1.5">
+            {!sidebarCollapsed && <Badge variant="secondary">M1</Badge>}
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={toggleSidebar}
+              aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+              aria-expanded={!sidebarCollapsed}
+              className="h-8 w-8 p-0"
+            >
+              {sidebarCollapsed ? (
+                <PanelLeftOpen className="h-4 w-4" aria-hidden="true" />
+              ) : (
+                <PanelLeftClose className="h-4 w-4" aria-hidden="true" />
+              )}
+            </Button>
+          </div>
         </div>
 
         <div className="mb-4 rounded-md border border-slate-200 bg-slate-50 p-3">

@@ -153,4 +153,33 @@ describe("AppShell, WorkspaceSwitcher & RoleGate", () => {
       expect(useWorkspaceStore.getState().activeWorkspace?.id).toBe("ws-1");
     });
   });
+
+  it("toggles sidebar collapsed state via toggle button", async () => {
+    const user = userEvent.setup();
+    useAuthStore.getState().setSession("tok", {
+      id: "u1",
+      email: "owner@acme.com",
+      full_name: "Owner User",
+      is_active: true,
+      active_organization: { id: "org-1", name: "Acme", slug: "acme", org_role: "owner" },
+    });
+
+    const qc = new QueryClient();
+    render(
+      <QueryClientProvider client={qc}>
+        <AppShell>
+          <div>Main Body</div>
+        </AppShell>
+      </QueryClientProvider>,
+    );
+
+    const toggle = screen.getByRole("button", { name: "Collapse sidebar" });
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await user.click(toggle);
+    expect(useWorkspaceStore.getState().sidebarCollapsed).toBe(true);
+    expect(screen.getByRole("button", { name: "Expand sidebar" })).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
+  });
 });
