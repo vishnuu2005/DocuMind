@@ -46,6 +46,8 @@ async def test_register_login_refresh_and_reuse_revocation(api_client: AsyncClie
     )
     assert me_resp.status_code == 200
     assert me_resp.json()["email"] == "alice@acme.com"
+    assert me_resp.json()["active_organization"]["id"] == org_id
+    assert me_resp.json()["active_organization"]["org_role"] == "owner"
 
     # Refresh without CSRF header must fail 403
     no_csrf = await api_client.post("/api/v1/auth/refresh")

@@ -4,12 +4,21 @@ from __future__ import annotations
 
 from uuid import UUID
 
+import jwt
 from fastapi import APIRouter, Depends, Request, Response, status
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.dependencies import get_current_user, verify_csrf_for_cookie_mutation
 from app.auth.models import User
-from app.auth.schemas import LoginRequest, RegisterRequest, TokenResponse, UserSummary
+from app.auth.schemas import (
+    LoginRequest,
+    OrganizationSummary,
+    RegisterRequest,
+    TokenResponse,
+    UserSummary,
+)
 from app.auth.service import (
     authenticate_user,
     register_user_and_org,
@@ -17,9 +26,12 @@ from app.auth.service import (
     rotate_refresh_token,
 )
 from app.core.config import get_settings
-from app.core.database import get_db_session
+from app.core.database import get_db_session, set_tenant_context
 from app.core.exceptions import DocuMindError
-from app.core.security import generate_opaque_token
+from app.core.security import decode_access_token, generate_opaque_token
+from app.tenancy.models import Organization, OrganizationMembership
+
+_bearer = HTTPBearer(auto_error=False)
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -127,11 +139,53 @@ async def logout(
 
 
 @router.get("/me", response_model=UserSummary)
-async def me(user: User = Depends(get_current_user)) -> UserSummary:
+async def me(
+    request: Request,
+    credentials: HTTPAuthorizationCredentials | None = Depends(_bearer),
+    user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db_session),
+) -> UserSummary:
+    header_org = request.headers.get("X-Organization-ID")
+    token_org: str | None = None
+    if not header_org and credentials is not None:
+        try:
+            token_org = decode_access_token(credentials.credentials).get("org_id")
+        except jwt.PyJWTError:
+            token_org = None
+
+    raw_org = header_org or token_org
+    active_org: OrganizationSummary | None = None
+    if raw_org:
+        try:
+            org_id = UUID(str(raw_org))
+        except ValueError:
+            org_id = None
+        if org_id is not None:
+            await set_tenant_context(session, org_id)
+            row = (
+                await session.execute(
+                    select(OrganizationMembership, Organization)
+                    .join(Organization, Organization.id == OrganizationMembership.organization_id)
+                    .where(
+                        OrganizationMembership.organization_id == org_id,
+                        OrganizationMembership.user_id == user.id,
+                        OrganizationMembership.status == "active",
+                    )
+                )
+            ).first()
+            if row is not None:
+                membership, org = row
+                active_org = OrganizationSummary(
+                    id=org.id,
+                    name=org.name,
+                    slug=org.slug,
+                    org_role=membership.org_role,
+                )
+
     return UserSummary(
         id=user.id,
         email=user.email,
         full_name=user.full_name,
         is_active=user.is_active,
-        active_organization=None,
+        active_organization=active_org,
     )
