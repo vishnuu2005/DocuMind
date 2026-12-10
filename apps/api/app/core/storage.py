@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from contextlib import closing
 from typing import Protocol
 from uuid import UUID
 
@@ -138,7 +139,8 @@ class S3StorageClient:
             Key=key,
             Range=f"bytes=0-{max(0, num_bytes - 1)}",
         )
-        data: bytes = resp["Body"].read()
+        with closing(resp["Body"]) as body:
+            data: bytes = body.read()
         return data
 
     def promote_to_vault(self, quarantine_key: str, vault_key: str) -> None:

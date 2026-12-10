@@ -96,6 +96,11 @@ def test_storage_key_prefixes_and_promotion(monkeypatch: object) -> None:
     storage.promote_to_vault(q_key, v_key)
     mock_boto.copy_object.assert_called_once()
     mock_boto.delete_object.assert_called_once_with(Bucket="documind-storage", Key=q_key)
+    mock_body = MagicMock()
+    mock_body.read.return_value = b"%PDF-1.7"
+    mock_boto.get_object.return_value = {"Body": mock_body}
+    assert storage.read_object_prefix(v_key, num_bytes=8) == b"%PDF-1.7"
+    mock_body.close.assert_called_once()
 
 
 def test_validate_upload_metadata() -> None:
