@@ -100,3 +100,43 @@ async def test_workspace_noop_archive_does_not_bump_manifest_epoch(
     )
     assert arch_resp.status_code == 200
     assert arch_resp.json()["manifest_epoch"] == initial_epoch + 1
+
+
+async def test_workspace_membership_audit_logs_record_actor_id(api_client: AsyncClient) -> None:
+    reg = await api_client.post(
+        "/api/v1/auth/register",
+        json={
+            "email": "actor@corp.com",
+            "password": "StrongPassword!123",
+            "full_name": "Actor Admin",
+            "organization_name": "Actor Inc",
+        },
+    )
+    assert reg.status_code == 201
+    token = reg.json()["access_token"]
+    actor_id = reg.json()["user"]["id"]
+    org_id = reg.json()["user"]["active_organization"]["id"]
+    headers = {"Authorization": f"Bearer {token}", "X-Organization-ID": org_id}
+
+    ws_resp = await api_client.post("/api/v1/workspaces", headers=headers, json={"name": "AuditWS"})
+    assert ws_resp.status_code == 201
+    ws_id = ws_resp.json()["id"]
+
+    roles_resp = await api_client.get("/api/v1/roles", headers=headers)
+    assert roles_resp.status_code == 200
+    ws_role = next(r for r in roles_resp.json() if r["scope"] == "workspace")
+
+    upd_resp = await api_client.patch(
+        f"/api/v1/workspaces/{ws_id}/members/{actor_id}",
+        headers=headers,
+        json={"role_id": ws_role["id"]},
+    )
+    assert upd_resp.status_code == 200
+
+    audit_resp = await api_client.get("/api/v1/admin/audit-logs", headers=headers)
+    assert audit_resp.status_code == 200
+    updated_events = [
+        item for item in audit_resp.json() if item["action"] == "workspace_membership.role_updated"
+    ]
+    assert len(updated_events) == 1
+    assert updated_events[0]["actor_id"] == actor_id

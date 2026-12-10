@@ -152,6 +152,7 @@ async def add_workspace_member_endpoint(
         organization_id=principal.organization_id,
         workspace_id=workspace_id,
         payload=payload,
+        actor_user_id=principal.user.id,
     )
 
 
@@ -170,6 +171,7 @@ async def update_workspace_member_endpoint(
         workspace_id=workspace_id,
         target_user_id=user_id,
         payload=payload,
+        actor_user_id=principal.user.id,
     )
 
 
@@ -186,4 +188,5 @@ async def remove_workspace_member_endpoint(
         organization_id=principal.organization_id,
         workspace_id=workspace_id,
         target_user_id=user_id,
+        actor_user_id=principal.user.id,
     )

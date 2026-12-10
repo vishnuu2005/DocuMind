@@ -221,6 +221,7 @@ async def add_workspace_member(
     organization_id: UUID,
     workspace_id: UUID,
     payload: WorkspaceMemberAdd,
+    actor_user_id: UUID | None = None,
 ) -> WorkspaceMemberOut:
     org_member = (
         await session.execute(
@@ -278,7 +279,7 @@ async def add_workspace_member(
     await record_audit_event(
         session,
         organization_id=organization_id,
-        actor_id=None,
+        actor_id=actor_user_id,
         action="workspace_membership.added",
         resource_type="workspace",
         resource_id=workspace_id,
@@ -311,6 +312,7 @@ async def update_workspace_member(
     workspace_id: UUID,
     target_user_id: UUID,
     payload: WorkspaceMemberUpdate,
+    actor_user_id: UUID | None = None,
 ) -> WorkspaceMemberOut:
     row = (
         await session.execute(
@@ -346,7 +348,7 @@ async def update_workspace_member(
     await record_audit_event(
         session,
         organization_id=organization_id,
-        actor_id=None,
+        actor_id=actor_user_id,
         action="workspace_membership.role_updated",
         resource_type="workspace",
         resource_id=workspace_id,
@@ -378,6 +380,7 @@ async def remove_workspace_member(
     organization_id: UUID,
     workspace_id: UUID,
     target_user_id: UUID,
+    actor_user_id: UUID | None = None,
 ) -> None:
     wm = (
         await session.execute(
@@ -406,7 +409,7 @@ async def remove_workspace_member(
     await record_audit_event(
         session,
         organization_id=organization_id,
-        actor_id=None,
+        actor_id=actor_user_id,
         action="workspace_membership.removed",
         resource_type="workspace",
         resource_id=workspace_id,
