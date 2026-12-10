@@ -65,6 +65,29 @@ async def list_organization_members(
     ]
 
 
+async def _ensure_another_active_owner(
+    session: AsyncSession,
+    organization_id: UUID,
+    excluding_user_id: UUID,
+) -> None:
+    other_owner = (
+        await session.execute(
+            select(OrganizationMembership.id).where(
+                OrganizationMembership.organization_id == organization_id,
+                OrganizationMembership.user_id != excluding_user_id,
+                OrganizationMembership.org_role == "owner",
+                OrganizationMembership.status == "active",
+            )
+        )
+    ).first()
+    if other_owner is None:
+        raise DocuMindError(
+            status_code=409,
+            code="LAST_OWNER_REQUIRED",
+            message="Organization must retain at least one active owner.",
+        )
+
+
 async def update_organization_member(
     session: AsyncSession,
     organization_id: UUID,
@@ -89,6 +112,13 @@ async def update_organization_member(
             message="Organization member not found.",
         )
     member, user = row[0], row[1]
+
+    next_role = payload.org_role if payload.org_role is not None else member.org_role
+    next_status = payload.status if payload.status is not None else member.status
+    if member.org_role == "owner" and member.status == "active" and (
+        next_role != "owner" or next_status != "active"
+    ):
+        await _ensure_another_active_owner(session, organization_id, target_user_id)
 
     if payload.org_role is not None:
         if payload.org_role == "owner" and actor_org_role is not None and actor_org_role != "owner":
@@ -143,6 +173,8 @@ async def remove_organization_member(
             code="ORGANIZATION_MEMBER_NOT_FOUND",
             message="Organization member not found.",
         )
+    if member.org_role == "owner" and member.status == "active":
+        await _ensure_another_active_owner(session, organization_id, target_user_id)
     await session.delete(member)
     await session.execute(
         update(Organization)
