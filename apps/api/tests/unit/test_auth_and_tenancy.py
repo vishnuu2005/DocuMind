@@ -332,3 +332,29 @@ def test_register_rejects_whitespace_only_password() -> None:
             full_name="Blank Pass",
             organization_name="Blank Pass Org",
         )
+
+
+async def test_change_password_revokes_prior_access_token(api_client: AsyncClient) -> None:
+    token, _, _ = await _register_org_owner(
+        api_client,
+        email="changepw@acme.com",
+        org_name="ChangePW Org",
+        password="OldPassword!2026",
+    )
+
+    resp = await api_client.post(
+        "/api/v1/auth/change-password",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"current_password": "OldPassword!2026", "new_password": "NewPassword!2026"},
+    )
+    assert resp.status_code == 204
+
+    old_me = await api_client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {token}"})
+    assert old_me.status_code == 401
+    assert old_me.json()["error"]["code"] == "SESSION_REVOKED"
+
+    login = await api_client.post(
+        "/api/v1/auth/login",
+        json={"email": "changepw@acme.com", "password": "NewPassword!2026"},
+    )
+    assert login.status_code == 200

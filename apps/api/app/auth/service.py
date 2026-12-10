@@ -332,3 +332,27 @@ async def revoke_refresh_token_family(session: AsyncSession, raw_refresh_token: 
         )
         .values(revoked_at=datetime.now(UTC))
     )
+
+
+async def change_user_password(
+    session: AsyncSession,
+    *,
+    user: User,
+    current_password: str,
+    new_password: str,
+) -> None:
+    """Verify current password, update hash, bump auth_epoch, and revoke refresh tokens."""
+    if not user.password_hash or not verify_password(current_password, user.password_hash):
+        raise DocuMindError(
+            status_code=401,
+            code="INVALID_CREDENTIALS",
+            message="Current password is incorrect.",
+        )
+    user.password_hash = hash_password(new_password)
+    user.auth_epoch += 1
+    await session.execute(
+        update(RefreshToken)
+        .where(RefreshToken.user_id == user.id, RefreshToken.revoked_at.is_(None))
+        .values(revoked_at=datetime.now(UTC))
+    )
+    await session.flush()
