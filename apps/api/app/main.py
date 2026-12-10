@@ -6,6 +6,7 @@ import uuid
 
 from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
+from starlette.middleware.base import RequestResponseEndpoint
 
 from app.audit.router import router as audit_router
 from app.auth.router import router as auth_router
@@ -40,11 +41,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
 
     @app.middleware("http")
-    async def request_id_middleware(request: Request, call_next: object) -> Response:
+    async def request_id_middleware(
+        request: Request,
+        call_next: RequestResponseEndpoint,
+    ) -> Response:
         req_id = request.headers.get("X-Request-ID") or f"req_{uuid.uuid4().hex[:16]}"
         token = request_id_ctx.set(req_id)
         try:
-            response: Response = await call_next(request)  # type: ignore[operator]
+            response = await call_next(request)
             response.headers["X-Request-ID"] = req_id
             return response
         finally:
