@@ -63,3 +63,17 @@ async def test_set_tenant_context_requires_active_transaction_and_uuid() -> None
         await set_tenant_context(_FakeSession(True), "not-a-uuid")  # type: ignore[arg-type]
     with pytest.raises(RuntimeError):
         await set_tenant_context(_FakeSession(False), uuid.uuid4())  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize("table_name", ["invitations", "audit_logs", "outbox_events"])
+def test_tenant_rls_statements_for_core_tenant_tables(table_name: str) -> None:
+    stmts = tenant_rls_statements(table_name)
+    assert f"ALTER TABLE public.{table_name} ENABLE ROW LEVEL SECURITY" in stmts
+    assert f"ALTER TABLE public.{table_name} FORCE ROW LEVEL SECURITY" in stmts
+    assert any("WITH CHECK" in s for s in stmts)
+
+
+def test_validate_identifier_rejects_sql_injection_attempts() -> None:
+    for bad in ["123bad", "tbl-name", "tbl;DROP", "a.b"]:
+        with pytest.raises(ValueError):
+            validate_identifier(bad)
