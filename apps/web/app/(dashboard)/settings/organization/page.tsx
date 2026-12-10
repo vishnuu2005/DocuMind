@@ -16,6 +16,7 @@ export default function OrganizationSettingsPage() {
   const queryClient = useQueryClient();
   const orgId = useAuthStore((s) => s.activeOrganizationId);
   const accessToken = useAuthStore((s) => s.accessToken);
+  const currentUserId = useAuthStore((s) => s.user?.id);
 
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteRole, setInviteRole] = useState<"member" | "admin">("member");
@@ -70,6 +71,35 @@ export default function OrganizationSettingsPage() {
     },
     onError: (err) => {
       setError(err instanceof ApiClientError ? err.message : "Failed to revoke invitation");
+    },
+  });
+
+  const updateMember = useMutation({
+    mutationFn: (vars: { userId: string; org_role?: "member" | "admin"; status?: "active" | "suspended" }) =>
+      apiFetch<OrganizationMemberOut>(`/organizations/current/members/${vars.userId}`, {
+        method: "PATCH",
+        body: JSON.stringify({ org_role: vars.org_role, status: vars.status }),
+      }),
+    onSuccess: () => {
+      setError(null);
+      queryClient.invalidateQueries({ queryKey: ["org-members", orgId] });
+    },
+    onError: (err) => {
+      setError(err instanceof ApiClientError ? err.message : "Failed to update member");
+    },
+  });
+
+  const removeMember = useMutation({
+    mutationFn: (userId: string) =>
+      apiFetch<void>(`/organizations/current/members/${userId}`, {
+        method: "DELETE",
+      }),
+    onSuccess: () => {
+      setError(null);
+      queryClient.invalidateQueries({ queryKey: ["org-members", orgId] });
+    },
+    onError: (err) => {
+      setError(err instanceof ApiClientError ? err.message : "Failed to remove member");
     },
   });
 
@@ -143,13 +173,58 @@ export default function OrganizationSettingsPage() {
             {members.map((m) => (
               <div
                 key={m.id}
-                className="flex items-center justify-between rounded-md border border-slate-200 px-3 py-2 text-sm"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-slate-200 px-3 py-2 text-sm"
               >
                 <div>
                   <p className="font-medium text-slate-900">{m.full_name}</p>
                   <p className="text-xs text-slate-500">{m.email}</p>
                 </div>
-                <Badge variant="secondary">{m.org_role}</Badge>
+                <div className="flex items-center gap-2">
+                  {m.org_role !== "owner" && m.user_id !== currentUserId ? (
+                    <>
+                      <select
+                        aria-label={`Role for ${m.full_name}`}
+                        value={m.org_role}
+                        disabled={updateMember.isPending}
+                        onChange={(e) =>
+                          updateMember.mutate({
+                            userId: m.user_id,
+                            org_role: e.target.value as "member" | "admin",
+                          })
+                        }
+                        className="h-8 rounded-md border border-slate-300 bg-white px-2 text-xs"
+                      >
+                        <option value="member">member</option>
+                        <option value="admin">admin</option>
+                      </select>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={updateMember.isPending}
+                        onClick={() =>
+                          updateMember.mutate({
+                            userId: m.user_id,
+                            status: m.status === "suspended" ? "active" : "suspended",
+                          })
+                        }
+                      >
+                        {m.status === "suspended" ? "Activate" : "Suspend"}
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={removeMember.isPending}
+                        onClick={() => removeMember.mutate(m.user_id)}
+                      >
+                        Remove
+                      </Button>
+                    </>
+                  ) : (
+                    <Badge variant="secondary">{m.org_role}</Badge>
+                  )}
+                </div>
               </div>
             ))}
           </CardContent>
