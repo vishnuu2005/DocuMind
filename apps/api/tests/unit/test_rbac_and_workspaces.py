@@ -193,3 +193,30 @@ async def test_list_roles_returns_sorted_permissions_without_n_plus_one(
     assert len(roles) >= 2
     for role in roles:
         assert role["permissions"] == sorted(role["permissions"])
+
+
+async def test_list_permissions_endpoint_and_scope_filter(api_client: AsyncClient) -> None:
+    reg = await api_client.post(
+        "/api/v1/auth/register",
+        json={
+            "email": "perms@corp.com",
+            "password": "StrongPassword!123",
+            "full_name": "Perms Admin",
+            "organization_name": "Perms Inc",
+        },
+    )
+    assert reg.status_code == 201
+    token = reg.json()["access_token"]
+    org_id = reg.json()["user"]["active_organization"]["id"]
+    headers = {"Authorization": f"Bearer {token}", "X-Organization-ID": org_id}
+
+    all_perms = await api_client.get("/api/v1/roles/permissions", headers=headers)
+    assert all_perms.status_code == 200
+    assert len(all_perms.json()) > 0
+
+    ws_perms = await api_client.get(
+        "/api/v1/roles/permissions?scope=workspace",
+        headers=headers,
+    )
+    assert ws_perms.status_code == 200
+    assert all(p["scope"] == "workspace" for p in ws_perms.json())

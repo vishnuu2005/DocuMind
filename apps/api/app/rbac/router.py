@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections import defaultdict
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Query, status
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -37,6 +37,35 @@ class CreateRoleRequest(BaseModel):
 
 class UpdateRolePermissionsRequest(BaseModel):
     permission_codes: list[str]
+
+
+class PermissionOut(BaseModel):
+    id: UUID
+    code: str
+    scope: str
+    description: str
+
+
+@router.get("/permissions", response_model=list[PermissionOut])
+async def list_permissions(
+    scope: str | None = Query(default=None, pattern="^(org|workspace)$"),
+    _: AuthPrincipal = Depends(require_org_permission("org:read")),
+    session: AsyncSession = Depends(get_db_session),
+) -> list[PermissionOut]:
+    """List available RBAC permissions, optionally filtered by scope."""
+    stmt = select(Permission).order_by(Permission.scope, Permission.code)
+    if scope is not None:
+        stmt = stmt.where(Permission.scope == scope)
+    perms = (await session.execute(stmt)).scalars().all()
+    return [
+        PermissionOut(
+            id=p.id,
+            code=p.code,
+            scope=p.scope,
+            description=p.description,
+        )
+        for p in perms
+    ]
 
 
 @router.get("", response_model=list[RoleOut])
