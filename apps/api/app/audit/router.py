@@ -41,7 +41,12 @@ class OutboxEventOut(BaseModel):
     created_at: datetime
 
 
-@router.get("/audit-logs", response_model=list[AuditLogOut])
+@router.get(
+    "/audit-logs",
+    response_model=list[AuditLogOut],
+    summary="List organization audit logs",
+    description="Return paginated immutable audit log entries for the active organization.",
+)
 async def list_audit_logs(
     action: str | None = Query(default=None),
     actor_id: UUID | None = Query(default=None),
@@ -77,7 +82,12 @@ async def list_audit_logs(
     ]
 
 
-@router.get("/outbox", response_model=list[OutboxEventOut])
+@router.get(
+    "/outbox",
+    response_model=list[OutboxEventOut],
+    summary="List transactional outbox events",
+    description="List outbox events for the active organization, optionally filtered by status.",
+)
 async def list_outbox_events(
     status_filter: str | None = Query(default=None, alias="status"),
     limit: int = Query(default=50, ge=1, le=200),
@@ -112,7 +122,12 @@ async def list_outbox_events(
     ]
 
 
-@router.post("/outbox/{event_id}/replay", response_model=OutboxEventOut)
+@router.post(
+    "/outbox/{event_id}/replay",
+    response_model=OutboxEventOut,
+    summary="Replay dead-letter outbox event",
+    description="Reset a dead_letter outbox event to pending so the relay sweeps it again.",
+)
 async def replay_outbox_endpoint(
     event_id: UUID,
     principal: AuthPrincipal = Depends(require_org_permission("org:manage")),
