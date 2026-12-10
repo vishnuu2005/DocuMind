@@ -76,6 +76,15 @@ async def test_invitation_lifecycle_and_email_enforcement(api_client: AsyncClien
     assert prof.status_code == 200
     assert prof.json()["full_name"] == "Invitee Updated"
 
+    logs = await api_client.get(
+        "/api/v1/admin/audit-logs",
+        headers={"Authorization": f"Bearer {owner_token}", "X-Organization-ID": org_id},
+    )
+    assert logs.status_code == 200
+    actions = {e["action"] for e in logs.json()}
+    assert "invitation.created" in actions
+    assert "invitation.accepted" in actions
+
 
 def test_storage_key_prefixes_and_promotion(monkeypatch: object) -> None:
     org_id, ws_id, doc_id, upload_id, obj_id = (uuid.uuid4() for _ in range(5))

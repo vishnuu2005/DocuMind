@@ -12,6 +12,7 @@ from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.audit.service import record_audit_event
 from app.auth.dependencies import AuthPrincipal, get_current_user
 from app.auth.models import User
 from app.auth.schemas import UserSummary
@@ -136,6 +137,16 @@ async def create_invitation(
     )
     session.add(inv)
     await session.flush()
+    await record_audit_event(
+        session,
+        organization_id=principal.organization_id,
+        actor_id=principal.user.id,
+        action="invitation.created",
+        resource_type="invitation",
+        resource_id=inv.id,
+        details={"org_role": inv.org_role},
+    )
+    await session.flush()
     return InvitationCreatedOut(
         id=inv.id,
         organization_id=inv.organization_id,
@@ -250,5 +261,14 @@ async def accept_invitation(
 
     inv.status = "accepted"
     inv.accepted_at = now
+    await record_audit_event(
+        session,
+        organization_id=inv.organization_id,
+        actor_id=user.id,
+        action="invitation.accepted",
+        resource_type="invitation",
+        resource_id=inv.id,
+        details={"org_role": inv.org_role},
+    )
     await session.flush()
     return {"status": "accepted", "organization_id": str(inv.organization_id)}
