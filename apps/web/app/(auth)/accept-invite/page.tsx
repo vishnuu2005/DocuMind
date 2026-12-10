@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -7,10 +8,12 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Alert, Label } from "@/components/ui/feedback";
 import { Input } from "@/components/ui/input";
 import { ApiClientError, apiFetch } from "@/lib/api-client";
+import { useAuthStore } from "@/stores/auth-store";
 
 function AcceptInviteForm() {
   const router = useRouter();
   const params = useSearchParams();
+  const accessToken = useAuthStore((s) => s.accessToken);
   const [token, setToken] = useState(params.get("token") ?? "");
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
@@ -50,6 +53,19 @@ function AcceptInviteForm() {
         <CardDescription>Join your team workspace using your invitation token.</CardDescription>
       </CardHeader>
       <CardContent>
+        {!accessToken && (
+          <Alert className="mb-4">
+            Please{" "}
+            <Link href="/login" className="font-medium text-blue-700 underline">
+              sign in
+            </Link>{" "}
+            or{" "}
+            <Link href="/register" className="font-medium text-blue-700 underline">
+              create an account
+            </Link>{" "}
+            with the invited email address before accepting.
+          </Alert>
+        )}
         <form onSubmit={handleAccept} className="space-y-4">
           {error && <Alert variant="destructive">{error}</Alert>}
           {success && <Alert variant="success">Invitation accepted! Redirecting...</Alert>}
