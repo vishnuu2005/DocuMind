@@ -7,6 +7,7 @@ from uuid import UUID
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.audit.service import record_audit_event
 from app.auth.models import User
 from app.core.exceptions import DocuMindError
 from app.tenancy.models import Organization, OrganizationMembership
@@ -30,12 +31,22 @@ async def update_organization(
     session: AsyncSession,
     organization_id: UUID,
     payload: OrganizationUpdate,
+    actor_user_id: UUID | None = None,
 ) -> Organization:
     org = await get_current_organization(session, organization_id)
     if payload.name is not None:
         org.name = payload.name.strip()
     if payload.settings_json is not None:
         org.settings_json = payload.settings_json
+    await record_audit_event(
+        session,
+        organization_id=organization_id,
+        actor_id=actor_user_id,
+        action="organization.updated",
+        resource_type="organization",
+        resource_id=organization_id,
+        details={"name": org.name},
+    )
     await session.flush()
     return org
 
@@ -99,6 +110,7 @@ async def update_organization_member(
     target_user_id: UUID,
     payload: OrganizationMemberUpdate,
     actor_org_role: str | None = None,
+    actor_user_id: UUID | None = None,
 ) -> OrganizationMemberOut:
     row = (
         await session.execute(
@@ -140,6 +152,19 @@ async def update_organization_member(
         update(Organization)
         .where(Organization.id == organization_id)
         .values(org_perm_epoch=Organization.org_perm_epoch + 1)
+    )
+    await record_audit_event(
+        session,
+        organization_id=organization_id,
+        actor_id=actor_user_id,
+        action="organization_member.updated",
+        resource_type="organization_membership",
+        resource_id=member.id,
+        details={
+            "target_user_id": str(target_user_id),
+            "org_role": member.org_role,
+            "status": member.status,
+        },
     )
     await session.flush()
     return OrganizationMemberOut(
@@ -185,5 +210,14 @@ async def remove_organization_member(
         update(Organization)
         .where(Organization.id == organization_id)
         .values(org_perm_epoch=Organization.org_perm_epoch + 1)
+    )
+    await record_audit_event(
+        session,
+        organization_id=organization_id,
+        actor_id=actor_user_id,
+        action="organization_member.removed",
+        resource_type="organization_membership",
+        resource_id=member.id,
+        details={"target_user_id": str(target_user_id)},
     )
     await session.flush()

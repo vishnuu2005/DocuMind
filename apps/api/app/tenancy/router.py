@@ -75,7 +75,12 @@ async def patch_organization_endpoint(
     session: AsyncSession = Depends(get_db_session),
 ) -> OrganizationOut:
     assert principal.organization_id is not None
-    org = await update_organization(session, principal.organization_id, payload)
+    org = await update_organization(
+        session,
+        principal.organization_id,
+        payload,
+        actor_user_id=principal.user.id,
+    )
     return OrganizationOut(
         id=org.id,
         name=org.name,
@@ -115,6 +120,7 @@ async def update_member_endpoint(
         user_id,
         payload,
         actor_org_role=principal.org_role,
+        actor_user_id=principal.user.id,
     )
 
 

@@ -294,3 +294,26 @@ async def test_organization_members_pagination(api_client: AsyncClient) -> None:
     )
     assert page2.status_code == 200
     assert page2.json() == []
+
+
+async def test_organization_update_records_audit_event(api_client: AsyncClient) -> None:
+    token, org_id, user_id = await _register_org_owner(
+        api_client,
+        email="org-audit@acme.com",
+        org_name="Org Audit",
+    )
+    headers = {"Authorization": f"Bearer {token}", "X-Organization-ID": org_id}
+
+    patch = await api_client.patch(
+        "/api/v1/organizations/current",
+        headers=headers,
+        json={"name": "Org Audit Renamed"},
+    )
+    assert patch.status_code == 200
+
+    logs = await api_client.get("/api/v1/admin/audit-logs", headers=headers)
+    assert logs.status_code == 200
+    events = [e for e in logs.json() if e["action"] == "organization.updated"]
+    assert len(events) == 1
+    assert events[0]["actor_id"] == user_id
+    assert events[0]["details"]["name"] == "Org Audit Renamed"
