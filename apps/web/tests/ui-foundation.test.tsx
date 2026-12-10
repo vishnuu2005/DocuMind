@@ -18,10 +18,12 @@ describe("UI Foundation", () => {
       <div>
         <Button variant="outline">Save</Button>
         <Badge variant="success">Published</Badge>
+        <Badge variant="outline">Draft</Badge>
       </div>,
     );
     expect(screen.getByRole("button", { name: "Save" })).toBeInTheDocument();
     expect(screen.getByText("Published")).toBeInTheDocument();
+    expect(screen.getByText("Draft")).toHaveClass("border-slate-300");
   });
 
   it("sets appropriate ARIA role and live politeness per Alert variant", () => {
