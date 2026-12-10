@@ -2,16 +2,34 @@
 
 from __future__ import annotations
 
+from collections.abc import AsyncIterator
+
 from fastapi import FastAPI, HTTPException
 from fastapi.exceptions import RequestValidationError
 from fastapi.testclient import TestClient
 
+from app.core.database import get_db_session
 from app.core.exceptions import DocuMindError
 from app.main import create_app
 
 
+class _HealthySession:
+    async def execute(self, _: object) -> None:
+        return None
+
+
+class _BrokenSession:
+    async def execute(self, _: object) -> None:
+        raise RuntimeError("connection refused")
+
+
 def test_health_live_and_ready() -> None:
     app = create_app()
+
+    async def _override_healthy() -> AsyncIterator[_HealthySession]:
+        yield _HealthySession()
+
+    app.dependency_overrides[get_db_session] = _override_healthy
     client = TestClient(app)
 
     live_resp = client.get("/health/live")
@@ -22,6 +40,20 @@ def test_health_live_and_ready() -> None:
     ready_resp = client.get("/health/ready")
     assert ready_resp.status_code == 200
     assert ready_resp.json() == {"status": "ready"}
+
+
+def test_health_ready_returns_503_when_db_unavailable() -> None:
+    app = create_app()
+
+    async def _override_broken() -> AsyncIterator[_BrokenSession]:
+        yield _BrokenSession()
+
+    app.dependency_overrides[get_db_session] = _override_broken
+    client = TestClient(app)
+
+    ready_resp = client.get("/health/ready")
+    assert ready_resp.status_code == 503
+    assert ready_resp.json()["error"]["code"] == "SERVICE_UNAVAILABLE"
 
 
 def test_domain_error_envelope_and_request_id_echo() -> None:

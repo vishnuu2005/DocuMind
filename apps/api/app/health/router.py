@@ -2,7 +2,12 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends, status
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.database import get_db_session
+from app.core.exceptions import DocuMindError
 
 router = APIRouter(tags=["health"])
 
@@ -14,6 +19,16 @@ async def liveness() -> dict[str, str]:
 
 
 @router.get("/health/ready")
-async def readiness() -> dict[str, str]:
-    """Application readiness probe."""
+async def readiness(
+    session: AsyncSession = Depends(get_db_session),
+) -> dict[str, str]:
+    """Application readiness probe verifying database connectivity."""
+    try:
+        await session.execute(text("SELECT 1"))
+    except Exception as exc:
+        raise DocuMindError(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            code="SERVICE_UNAVAILABLE",
+            message="Database readiness check failed.",
+        ) from exc
     return {"status": "ready"}
