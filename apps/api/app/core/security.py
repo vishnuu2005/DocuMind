@@ -80,3 +80,15 @@ def decode_access_token(token: str, settings: Settings | None = None) -> dict[st
 def constant_time_compare(val_a: str, val_b: str) -> bool:
     """Timing-safe string comparison for CSRF validation."""
     return hmac.compare_digest(val_a.encode("utf-8"), val_b.encode("utf-8"))
+
+
+def validate_password_policy(password: str, *, email: str | None = None) -> None:
+    """Validate minimum password complexity and reject trivial or blank passwords."""
+    if len(password) < 10 or len(password) > 128:
+        raise ValueError("Password must be between 10 and 128 characters.")
+    if not password.strip():
+        raise ValueError("Password must not be blank or whitespace-only.")
+    if email:
+        local_part = email.split("@")[0].strip().lower()
+        if local_part and local_part in password.lower() and len(local_part) >= 4:
+            raise ValueError("Password must not contain your email username.")
