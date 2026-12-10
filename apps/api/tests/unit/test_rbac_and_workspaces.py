@@ -140,3 +140,31 @@ async def test_workspace_membership_audit_logs_record_actor_id(api_client: Async
     ]
     assert len(updated_events) == 1
     assert updated_events[0]["actor_id"] == actor_id
+
+
+async def test_duplicate_custom_role_returns_409(api_client: AsyncClient) -> None:
+    reg = await api_client.post(
+        "/api/v1/auth/register",
+        json={
+            "email": "duprole@corp.com",
+            "password": "StrongPassword!123",
+            "full_name": "Dup Role Admin",
+            "organization_name": "Dup Role Inc",
+        },
+    )
+    assert reg.status_code == 201
+    token = reg.json()["access_token"]
+    org_id = reg.json()["user"]["active_organization"]["id"]
+    headers = {"Authorization": f"Bearer {token}", "X-Organization-ID": org_id}
+
+    payload = {
+        "name": "compliance-reviewer",
+        "scope": "workspace",
+        "permission_codes": ["workspace:read", "document:read"],
+    }
+    first = await api_client.post("/api/v1/roles", headers=headers, json=payload)
+    assert first.status_code == 201
+
+    dup = await api_client.post("/api/v1/roles", headers=headers, json=payload)
+    assert dup.status_code == 409
+    assert dup.json()["error"]["code"] == "ROLE_ALREADY_EXISTS"

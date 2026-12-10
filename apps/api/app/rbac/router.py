@@ -90,9 +90,27 @@ async def create_custom_role(
             message="One or more permission codes are invalid for the target role scope.",
         )
 
+    role_name = payload.name.strip()
+    existing_role = (
+        await session.execute(
+            select(Role).where(
+                Role.name == role_name,
+                Role.scope == payload.scope,
+                (Role.organization_id == principal.organization_id)
+                | (Role.organization_id.is_(None)),
+            )
+        )
+    ).scalar_one_or_none()
+    if existing_role is not None:
+        raise DocuMindError(
+            status_code=409,
+            code="ROLE_ALREADY_EXISTS",
+            message="A role with this name and scope already exists.",
+        )
+
     role = Role(
         organization_id=principal.organization_id,
-        name=payload.name.strip(),
+        name=role_name,
         scope=payload.scope,
         is_system=False,
     )
