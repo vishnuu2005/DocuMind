@@ -6,7 +6,8 @@ import uuid
 
 import pytest
 
-from app.core.database import set_tenant_context
+from app.core.database import set_tenant_context, tenant_transaction
+from app.core.logging import org_id_ctx
 from app.core.models import uuid7
 from app.core.rls import (
     hnsw_index_expression,
@@ -77,3 +78,16 @@ def test_validate_identifier_rejects_sql_injection_attempts() -> None:
     for bad in ["123bad", "tbl-name", "tbl;DROP", "a.b"]:
         with pytest.raises(ValueError):
             validate_identifier(bad)
+
+
+async def test_tenant_transaction_resets_org_id_ctx() -> None:
+    from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    factory = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
+    org_id = uuid.uuid4()
+    assert org_id_ctx.get() == "-"
+    async with tenant_transaction(org_id, session_factory=factory):
+        assert org_id_ctx.get() == str(org_id)
+    assert org_id_ctx.get() == "-"
+    await engine.dispose()

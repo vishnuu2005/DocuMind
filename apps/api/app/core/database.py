@@ -71,8 +71,12 @@ async def set_tenant_context(session: AsyncSession, organization_id: UUID) -> No
 async def get_db_session() -> AsyncIterator[AsyncSession]:
     """Yield an explicit transaction-bounded database session."""
     factory = get_session_factory()
-    async with factory() as session, session.begin():
-        yield session
+    token = org_id_ctx.set(org_id_ctx.get())
+    try:
+        async with factory() as session, session.begin():
+            yield session
+    finally:
+        org_id_ctx.reset(token)
 
 
 @asynccontextmanager
@@ -82,9 +86,13 @@ async def tenant_transaction(
 ) -> AsyncIterator[AsyncSession]:
     """Open an explicit transaction with tenant RLS context (intended for Celery workers)."""
     factory = session_factory or get_session_factory()
-    async with factory() as session, session.begin():
-        await set_tenant_context(session, organization_id)
-        yield session
+    token = org_id_ctx.set(org_id_ctx.get())
+    try:
+        async with factory() as session, session.begin():
+            await set_tenant_context(session, organization_id)
+            yield session
+    finally:
+        org_id_ctx.reset(token)
 
 
 async def get_settings_dep() -> Settings:
