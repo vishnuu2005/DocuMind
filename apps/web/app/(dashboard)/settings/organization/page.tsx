@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { RoleGate } from "@/components/auth/role-gate";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -17,12 +17,22 @@ export default function OrganizationSettingsPage() {
   const orgId = useAuthStore((s) => s.activeOrganizationId);
   const accessToken = useAuthStore((s) => s.accessToken);
   const currentUserId = useAuthStore((s) => s.user?.id);
+  const user = useAuthStore((s) => s.user);
+  const setSession = useAuthStore((s) => s.setSession);
 
+  const [orgName, setOrgName] = useState(user?.active_organization?.name ?? "");
+  const [orgSavedMsg, setOrgSavedMsg] = useState<string | null>(null);
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteRole, setInviteRole] = useState<"member" | "admin">("member");
   const [createdToken, setCreatedToken] = useState<string | null>(null);
   const [copiedToken, setCopiedToken] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (user?.active_organization?.name) {
+      setOrgName(user.active_organization.name);
+    }
+  }, [user?.active_organization?.name]);
 
   const {
     data: members = [],
@@ -105,6 +115,28 @@ export default function OrganizationSettingsPage() {
     },
   });
 
+  const updateOrg = useMutation({
+    mutationFn: (name: string) =>
+      apiFetch<{ id: string; name: string; slug: string }>("/organizations/current", {
+        method: "PATCH",
+        body: JSON.stringify({ name }),
+      }),
+    onSuccess: (updated) => {
+      setError(null);
+      setOrgSavedMsg("Organization name updated.");
+      if (accessToken && user && user.active_organization) {
+        setSession(accessToken, {
+          ...user,
+          active_organization: { ...user.active_organization, name: updated.name },
+        });
+      }
+    },
+    onError: (err) => {
+      setOrgSavedMsg(null);
+      setError(err instanceof ApiClientError ? err.message : "Failed to update organization");
+    },
+  });
+
   return (
     <RoleGate
       allowedOrgRoles={["owner", "admin"]}
@@ -112,6 +144,38 @@ export default function OrganizationSettingsPage() {
     >
       <div className="space-y-6">
         <h1 className="text-2xl font-bold text-slate-900">Organization & Members</h1>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Organization Profile</CardTitle>
+            <CardDescription>Update your organization display name.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (orgName.trim().length >= 2) {
+                  updateOrg.mutate(orgName.trim());
+                }
+              }}
+              className="flex flex-col gap-3 sm:flex-row sm:items-end"
+            >
+              <div className="flex-1 space-y-1.5">
+                <Label htmlFor="org-name">Organization Name</Label>
+                <Input
+                  id="org-name"
+                  value={orgName}
+                  onChange={(e) => setOrgName(e.target.value)}
+                  required
+                />
+              </div>
+              <Button type="submit" disabled={updateOrg.isPending}>
+                {updateOrg.isPending ? "Saving..." : "Save Organization"}
+              </Button>
+            </form>
+            {orgSavedMsg && <Alert variant="success" className="mt-3">{orgSavedMsg}</Alert>}
+          </CardContent>
+        </Card>
 
         <Card>
           <CardHeader>
