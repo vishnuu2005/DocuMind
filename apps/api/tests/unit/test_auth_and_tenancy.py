@@ -196,3 +196,21 @@ async def test_login_unknown_email_executes_password_verify(
     )
     assert resp.status_code == 401
     assert calls == 1
+
+
+async def test_refresh_rejects_malformed_organization_header(api_client: AsyncClient) -> None:
+    cfg = get_settings()
+    await _register_org_owner(
+        api_client,
+        email="refresh-bad-org@acme.com",
+        org_name="Refresh Bad Org",
+    )
+    csrf_cookie = api_client.cookies.get(cfg.csrf_cookie_name)
+    assert csrf_cookie
+
+    resp = await api_client.post(
+        "/api/v1/auth/refresh",
+        headers={cfg.csrf_header_name: csrf_cookie, "X-Organization-ID": "not-a-uuid"},
+    )
+    assert resp.status_code == 400
+    assert resp.json()["error"]["code"] == "INVALID_ORGANIZATION_ID"

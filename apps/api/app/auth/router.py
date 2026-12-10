@@ -92,7 +92,16 @@ async def refresh(
         )
 
     header_org = request.headers.get("X-Organization-ID")
-    org_uuid = UUID(header_org) if header_org else None
+    org_uuid: UUID | None = None
+    if header_org:
+        try:
+            org_uuid = UUID(header_org)
+        except ValueError as exc:
+            raise DocuMindError(
+                status_code=400,
+                code="INVALID_ORGANIZATION_ID",
+                message="Organization identifier must be a valid UUID.",
+            ) from exc
     token_resp, new_refresh = await rotate_refresh_token(
         session,
         raw_refresh_token=raw_refresh,
