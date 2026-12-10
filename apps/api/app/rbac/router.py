@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.audit.service import record_audit_event
 from app.auth.dependencies import AuthPrincipal
 from app.core.database import get_db_session
 from app.core.exceptions import DocuMindError
@@ -159,6 +160,15 @@ async def create_custom_role(
     await session.flush()
     for perm in perms:
         session.add(RolePermission(role_id=role.id, permission_id=perm.id))
+    await record_audit_event(
+        session,
+        organization_id=principal.organization_id,
+        actor_id=principal.user.id,
+        action="role.created",
+        resource_type="role",
+        resource_id=role.id,
+        details={"name": role.name, "scope": role.scope},
+    )
     await session.flush()
     return RoleOut(
         id=role.id,
@@ -213,6 +223,15 @@ async def replace_role_permissions(
     for perm in perms:
         session.add(RolePermission(role_id=role.id, permission_id=perm.id))
     await bump_epochs_for_role_mutation(session, role)
+    await record_audit_event(
+        session,
+        organization_id=principal.organization_id,
+        actor_id=principal.user.id,
+        action="role.permissions_updated",
+        resource_type="role",
+        resource_id=role.id,
+        details={"permissions": sorted(p.code for p in perms)},
+    )
     await session.flush()
 
     return RoleOut(
