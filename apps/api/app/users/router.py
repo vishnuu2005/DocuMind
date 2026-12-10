@@ -7,6 +7,7 @@ from typing import Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, status
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -15,7 +16,7 @@ from app.auth.dependencies import AuthPrincipal, get_current_user
 from app.auth.models import User
 from app.auth.schemas import UserSummary
 from app.core.database import get_db_session
-from app.core.exceptions import DocuMindError
+from app.core.exceptions import DocuMindError, build_error_payload
 from app.core.security import generate_opaque_token, hash_token
 from app.rbac.dependencies import require_org_permission
 from app.tenancy.models import Organization, OrganizationMembership
@@ -180,12 +181,12 @@ async def revoke_invitation(
     await session.flush()
 
 
-@router.post("/invitations/accept", status_code=status.HTTP_200_OK)
+@router.post("/invitations/accept", status_code=status.HTTP_200_OK, response_model=None)
 async def accept_invitation(
     payload: AcceptInvitationRequest,
     user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_db_session),
-) -> dict[str, str]:
+) -> dict[str, str] | JSONResponse:
     token_hash = hash_token(payload.token)
     inv = (
         await session.execute(select(Invitation).where(Invitation.token_hash == token_hash))
@@ -201,10 +202,13 @@ async def accept_invitation(
     exp = inv.expires_at.replace(tzinfo=UTC) if inv.expires_at.tzinfo is None else inv.expires_at
     if exp <= now:
         inv.status = "expired"
-        raise DocuMindError(
+        await session.flush()
+        return JSONResponse(
             status_code=410,
-            code="INVITATION_EXPIRED",
-            message="Invitation has expired.",
+            content=build_error_payload(
+                code="INVITATION_EXPIRED",
+                message="Invitation has expired.",
+            ),
         )
 
     if inv.email.strip().lower() != user.email.strip().lower():
