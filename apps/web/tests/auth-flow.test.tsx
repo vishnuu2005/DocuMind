@@ -62,4 +62,17 @@ describe("Frontend Auth & API Client", () => {
     await user.type(screen.getByLabelText("Password"), "ValidPassword!123");
     expect(screen.getByRole("button", { name: "Sign In" })).toBeEnabled();
   });
+
+  it("omits Content-Type header for FormData bodies", async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(new Response(JSON.stringify({ ok: true }), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const form = new FormData();
+    form.append("file", new Blob(["hello"], { type: "text/plain" }), "hello.txt");
+    await apiFetch<{ ok: boolean }>("/documents", { method: "POST", body: form });
+
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    const sentHeaders = new Headers(init.headers);
+    expect(sentHeaders.has("Content-Type")).toBe(false);
+  });
 });

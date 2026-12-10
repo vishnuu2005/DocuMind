@@ -64,7 +64,8 @@ export async function apiFetch<T>(path: string, options: RequestOptions = {}): P
   const state = useAuthStore.getState();
 
   const headers = new Headers(initHeaders);
-  if (!headers.has("Content-Type") && rest.body) {
+  const isFormData = typeof FormData !== "undefined" && rest.body instanceof FormData;
+  if (!headers.has("Content-Type") && rest.body && !isFormData) {
     headers.set("Content-Type", "application/json");
   }
   if (state.accessToken) {
@@ -88,6 +89,14 @@ export async function apiFetch<T>(path: string, options: RequestOptions = {}): P
     const newToken = await performSingleFlightRefresh();
     if (newToken) {
       headers.set("Authorization", `Bearer ${newToken}`);
+      const nextOrgId = useAuthStore.getState().activeOrganizationId;
+      if (nextOrgId) {
+        headers.set("X-Organization-ID", nextOrgId);
+      }
+      const nextCsrf = getCookieValue("documind_csrf");
+      if (nextCsrf && rest.method && rest.method !== "GET") {
+        headers.set("X-CSRF-Token", nextCsrf);
+      }
       response = await fetch(`${API_BASE}${path}`, {
         ...rest,
         headers,
