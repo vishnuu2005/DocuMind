@@ -17,5 +17,12 @@ export function Alert({
         ? "border-emerald-200 bg-emerald-50 text-emerald-800"
         : "border-blue-200 bg-blue-50 text-blue-800";
 
-  return <div role="alert" className={cn("rounded-md border px-4 py-3 text-sm", styles, className)} {...props} />;
+  return (
+    <div
+      role={variant === "destructive" ? "alert" : "status"}
+      aria-live={variant === "destructive" ? "assertive" : "polite"}
+      className={cn("rounded-md border px-4 py-3 text-sm", styles, className)}
+      {...props}
+    />
+  );
 }

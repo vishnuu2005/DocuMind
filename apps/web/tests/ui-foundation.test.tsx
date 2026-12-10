@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import HomePage from "@/app/page";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Alert } from "@/components/ui/feedback";
 
 describe("UI Foundation", () => {
   it("renders landing links and base primitives", () => {
@@ -21,5 +22,16 @@ describe("UI Foundation", () => {
     );
     expect(screen.getByRole("button", { name: "Save" })).toBeInTheDocument();
     expect(screen.getByText("Published")).toBeInTheDocument();
+  });
+
+  it("sets appropriate ARIA role and live politeness per Alert variant", () => {
+    render(
+      <div>
+        <Alert variant="destructive">Error occurred</Alert>
+        <Alert variant="success">Saved successfully</Alert>
+      </div>,
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent("Error occurred");
+    expect(screen.getByRole("status")).toHaveTextContent("Saved successfully");
   });
 });
