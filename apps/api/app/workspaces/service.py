@@ -64,6 +64,8 @@ async def list_workspaces(
     organization_id: UUID,
     user_id: UUID,
     org_role: str,
+    limit: int = 50,
+    offset: int = 0,
 ) -> list[Workspace]:
     if org_role in {"owner", "admin"}:
         rows = (
@@ -71,6 +73,8 @@ async def list_workspaces(
                 select(Workspace)
                 .where(Workspace.organization_id == organization_id)
                 .order_by(Workspace.created_at.asc())
+                .limit(limit)
+                .offset(offset)
             )
         ).scalars().all()
         return list(rows)
@@ -88,6 +92,8 @@ async def list_workspaces(
                 WorkspaceMembership.user_id == user_id,
             )
             .order_by(Workspace.created_at.asc())
+            .limit(limit)
+            .offset(offset)
         )
     ).scalars().all()
     return list(rows)
@@ -189,6 +195,8 @@ async def list_workspace_members(
     *,
     organization_id: UUID,
     workspace_id: UUID,
+    limit: int = 50,
+    offset: int = 0,
 ) -> list[WorkspaceMemberOut]:
     rows = (
         await session.execute(
@@ -199,6 +207,9 @@ async def list_workspace_members(
                 WorkspaceMembership.organization_id == organization_id,
                 WorkspaceMembership.workspace_id == workspace_id,
             )
+            .order_by(WorkspaceMembership.id.asc())
+            .limit(limit)
+            .offset(offset)
         )
     ).all()
     return [

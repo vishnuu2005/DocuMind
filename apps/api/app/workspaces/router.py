@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -50,6 +50,8 @@ def _to_out(ws: Workspace) -> WorkspaceOut:
 
 @router.get("", response_model=list[WorkspaceOut])
 async def list_workspaces_endpoint(
+    limit: int = Query(default=50, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
     principal: AuthPrincipal = Depends(get_tenant_principal),
     session: AsyncSession = Depends(get_db_session),
 ) -> list[WorkspaceOut]:
@@ -60,6 +62,8 @@ async def list_workspaces_endpoint(
         organization_id=principal.organization_id,
         user_id=principal.user.id,
         org_role=principal.org_role,
+        limit=limit,
+        offset=offset,
     )
     return [_to_out(ws) for ws in rows]
 
@@ -124,6 +128,8 @@ async def update_workspace_endpoint(
 @router.get("/{workspace_id}/members", response_model=list[WorkspaceMemberOut])
 async def list_workspace_members_endpoint(
     workspace_id: UUID,
+    limit: int = Query(default=50, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
     principal: AuthPrincipal = Depends(require_workspace_permission("workspace:read")),
     session: AsyncSession = Depends(get_db_session),
 ) -> list[WorkspaceMemberOut]:
@@ -132,6 +138,8 @@ async def list_workspace_members_endpoint(
         session,
         organization_id=principal.organization_id,
         workspace_id=workspace_id,
+        limit=limit,
+        offset=offset,
     )
 
 
