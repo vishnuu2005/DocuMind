@@ -55,3 +55,48 @@ async def test_workspace_creation_custom_role_and_epoch_bumps(api_client: AsyncC
     ws_after = await api_client.get(f"/api/v1/workspaces/{ws['id']}", headers=headers)
     assert ws_after.status_code == 200
     assert ws_after.json()["perm_epoch"] == 2
+
+
+async def test_workspace_noop_archive_does_not_bump_manifest_epoch(
+    api_client: AsyncClient,
+) -> None:
+    reg = await api_client.post(
+        "/api/v1/auth/register",
+        json={
+            "email": "archive@corp.com",
+            "password": "StrongPassword!123",
+            "full_name": "Archive Admin",
+            "organization_name": "Archive Inc",
+        },
+    )
+    assert reg.status_code == 201
+    token = reg.json()["access_token"]
+    org_id = reg.json()["user"]["active_organization"]["id"]
+    headers = {"Authorization": f"Bearer {token}", "X-Organization-ID": org_id}
+
+    ws_resp = await api_client.post(
+        "/api/v1/workspaces",
+        headers=headers,
+        json={"name": "Engineering"},
+    )
+    assert ws_resp.status_code == 201
+    ws = ws_resp.json()
+    initial_epoch = ws["manifest_epoch"]
+
+    # No-op archive=False should not bump manifest_epoch
+    noop_resp = await api_client.patch(
+        f"/api/v1/workspaces/{ws['id']}",
+        headers=headers,
+        json={"is_archived": False},
+    )
+    assert noop_resp.status_code == 200
+    assert noop_resp.json()["manifest_epoch"] == initial_epoch
+
+    # Actual state transition should bump manifest_epoch
+    arch_resp = await api_client.patch(
+        f"/api/v1/workspaces/{ws['id']}",
+        headers=headers,
+        json={"is_archived": True},
+    )
+    assert arch_resp.status_code == 200
+    assert arch_resp.json()["manifest_epoch"] == initial_epoch + 1

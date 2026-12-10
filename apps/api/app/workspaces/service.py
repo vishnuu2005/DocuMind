@@ -177,7 +177,7 @@ async def update_workspace(
         ws.description = payload.description
     if payload.require_approval is not None:
         ws.require_approval = payload.require_approval
-    if payload.is_archived is not None:
+    if payload.is_archived is not None and payload.is_archived != ws.is_archived:
         ws.is_archived = payload.is_archived
         ws.manifest_epoch += 1
     await session.flush()
