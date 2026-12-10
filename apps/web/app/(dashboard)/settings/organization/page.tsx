@@ -22,13 +22,21 @@ export default function OrganizationSettingsPage() {
   const [createdToken, setCreatedToken] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const { data: members = [] } = useQuery({
+  const {
+    data: members = [],
+    isLoading: membersLoading,
+    isError: membersError,
+  } = useQuery({
     queryKey: ["org-members", orgId],
     queryFn: () => apiFetch<OrganizationMemberOut[]>("/organizations/current/members"),
     enabled: Boolean(orgId && accessToken),
   });
 
-  const { data: invitations = [] } = useQuery({
+  const {
+    data: invitations = [],
+    isLoading: invitationsLoading,
+    isError: invitationsError,
+  } = useQuery({
     queryKey: ["org-invitations", orgId],
     queryFn: () => apiFetch<InvitationOut[]>("/organizations/current/invitations"),
     enabled: Boolean(orgId && accessToken),
@@ -113,6 +121,11 @@ export default function OrganizationSettingsPage() {
             <CardTitle>Organization Members ({members.length})</CardTitle>
           </CardHeader>
           <CardContent className="space-y-2">
+            {membersError && <Alert variant="destructive">Failed to load organization members.</Alert>}
+            {membersLoading && <p className="text-sm text-slate-500">Loading members...</p>}
+            {!membersLoading && !membersError && members.length === 0 && (
+              <p className="text-sm text-slate-500">No members found.</p>
+            )}
             {members.map((m) => (
               <div
                 key={m.id}
@@ -133,6 +146,11 @@ export default function OrganizationSettingsPage() {
             <CardTitle>Invitations ({invitations.length})</CardTitle>
           </CardHeader>
           <CardContent className="space-y-2">
+            {invitationsError && <Alert variant="destructive">Failed to load invitations.</Alert>}
+            {invitationsLoading && <p className="text-sm text-slate-500">Loading invitations...</p>}
+            {!invitationsLoading && !invitationsError && invitations.length === 0 && (
+              <p className="text-sm text-slate-500">No invitations sent yet.</p>
+            )}
             {invitations.map((inv) => (
               <div
                 key={inv.id}
