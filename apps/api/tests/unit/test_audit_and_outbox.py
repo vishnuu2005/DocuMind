@@ -172,3 +172,55 @@ async def test_relay_pending_outbox_once_success_and_broker_failure(
     assert dispatched_ok == 1
     assert len(sent_calls) == 1
     assert sent_calls[0]["task_id"] == f"outbox-{ev_id}"
+
+
+async def test_audit_logs_endpoint_supports_action_and_resource_filters(
+    api_client: object,
+) -> None:
+    from httpx import AsyncClient
+
+    client: AsyncClient = api_client  # type: ignore[assignment]
+    reg = await client.post(
+        "/api/v1/auth/register",
+        json={
+            "email": "auditfilter@corp.com",
+            "password": "StrongPassword!123",
+            "full_name": "Audit Filter",
+            "organization_name": "Audit Filter Org",
+        },
+    )
+    assert reg.status_code == 201
+    token = reg.json()["access_token"]
+    user_id = reg.json()["user"]["id"]
+    org_id = reg.json()["user"]["active_organization"]["id"]
+    headers = {"Authorization": f"Bearer {token}", "X-Organization-ID": org_id}
+
+    ws = await client.post("/api/v1/workspaces", headers=headers, json={"name": "FilterWS"})
+    assert ws.status_code == 201
+    ws_id = ws.json()["id"]
+
+    roles = await client.get("/api/v1/roles", headers=headers)
+    ws_role = next(r for r in roles.json() if r["scope"] == "workspace")
+    upd = await client.patch(
+        f"/api/v1/workspaces/{ws_id}/members/{user_id}",
+        headers=headers,
+        json={"role_id": ws_role["id"]},
+    )
+    assert upd.status_code == 200
+
+    resp = await client.get(
+        "/api/v1/admin/audit-logs?action=workspace_membership.role_updated&resource_type=workspace",
+        headers=headers,
+    )
+    assert resp.status_code == 200
+    items = resp.json()
+    assert len(items) == 1
+    assert items[0]["action"] == "workspace_membership.role_updated"
+    assert items[0]["resource_type"] == "workspace"
+
+    empty = await client.get(
+        "/api/v1/admin/audit-logs?action=nonexistent.action",
+        headers=headers,
+    )
+    assert empty.status_code == 200
+    assert empty.json() == []

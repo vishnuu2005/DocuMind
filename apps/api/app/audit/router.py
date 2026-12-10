@@ -43,20 +43,24 @@ class OutboxEventOut(BaseModel):
 
 @router.get("/audit-logs", response_model=list[AuditLogOut])
 async def list_audit_logs(
+    action: str | None = Query(default=None),
+    actor_id: UUID | None = Query(default=None),
+    resource_type: str | None = Query(default=None),
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
     principal: AuthPrincipal = Depends(require_org_permission("audit:read")),
     session: AsyncSession = Depends(get_db_session),
 ) -> list[AuditLogOut]:
     assert principal.organization_id is not None
+    stmt = select(AuditLog).where(AuditLog.organization_id == principal.organization_id)
+    if action is not None:
+        stmt = stmt.where(AuditLog.action == action)
+    if actor_id is not None:
+        stmt = stmt.where(AuditLog.actor_id == actor_id)
+    if resource_type is not None:
+        stmt = stmt.where(AuditLog.resource_type == resource_type)
     rows = (
-        await session.execute(
-            select(AuditLog)
-            .where(AuditLog.organization_id == principal.organization_id)
-            .order_by(AuditLog.created_at.desc())
-            .limit(limit)
-            .offset(offset)
-        )
+        await session.execute(stmt.order_by(AuditLog.created_at.desc()).limit(limit).offset(offset))
     ).scalars().all()
     return [
         AuditLogOut(
