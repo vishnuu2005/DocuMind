@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -87,11 +87,18 @@ async def patch_organization_endpoint(
 
 @router.get("/current/members", response_model=list[OrganizationMemberOut])
 async def list_members_endpoint(
+    limit: int = Query(default=50, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
     principal: AuthPrincipal = Depends(require_org_permission("org:read")),
     session: AsyncSession = Depends(get_db_session),
 ) -> list[OrganizationMemberOut]:
     assert principal.organization_id is not None
-    return await list_organization_members(session, principal.organization_id)
+    return await list_organization_members(
+        session,
+        principal.organization_id,
+        limit=limit,
+        offset=offset,
+    )
 
 
 @router.patch("/current/members/{user_id}", response_model=OrganizationMemberOut)

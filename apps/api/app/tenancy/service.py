@@ -43,6 +43,9 @@ async def update_organization(
 async def list_organization_members(
     session: AsyncSession,
     organization_id: UUID,
+    *,
+    limit: int = 50,
+    offset: int = 0,
 ) -> list[OrganizationMemberOut]:
     rows = (
         await session.execute(
@@ -50,6 +53,8 @@ async def list_organization_members(
             .join(User, User.id == OrganizationMembership.user_id)
             .where(OrganizationMembership.organization_id == organization_id)
             .order_by(OrganizationMembership.created_at.asc())
+            .limit(limit)
+            .offset(offset)
         )
     ).all()
     return [
