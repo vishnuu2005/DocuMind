@@ -84,11 +84,21 @@ export default function DashboardPage() {
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
-                  if (wsName.trim().length >= 2) createWs.mutate(wsName.trim());
+                  const trimmed = wsName.trim();
+                  if (trimmed.length < 2) {
+                    setError("Workspace name must be at least 2 characters.");
+                    return;
+                  }
+                  setError(null);
+                  createWs.mutate(trimmed);
                 }}
                 className="space-y-3"
               >
-                {error && <Alert variant="destructive">{error}</Alert>}
+                {error && (
+                  <Alert id="ws-name-error" variant="destructive">
+                    {error}
+                  </Alert>
+                )}
                 <div className="space-y-1.5">
                   <Label htmlFor="ws-name">Workspace Name</Label>
                   <Input
@@ -96,6 +106,8 @@ export default function DashboardPage() {
                     value={wsName}
                     onChange={(e) => setWsName(e.target.value)}
                     placeholder="Legal & Compliance"
+                    aria-invalid={Boolean(error)}
+                    aria-describedby={error ? "ws-name-error" : undefined}
                     required
                   />
                 </div>
