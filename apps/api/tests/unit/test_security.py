@@ -40,3 +40,9 @@ def test_access_token_round_trip_and_constant_time_compare() -> None:
     assert payload["auth_epoch"] == 3
     assert constant_time_compare("abc", "abc") is True
     assert constant_time_compare("abc", "abd") is False
+
+
+def test_verify_password_handles_malformed_hash_safely() -> None:
+    assert verify_password("EnterprisePass!2026", "not-an-argon2-hash") is False
+    valid = hash_password("EnterprisePass!2026")
+    assert verify_password("EnterprisePass!2026", valid) is True
