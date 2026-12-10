@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert } from "@/components/ui/feedback";
+import { Input } from "@/components/ui/input";
 
 describe("UI Foundation", () => {
   it("renders landing links and base primitives", () => {
@@ -53,5 +54,12 @@ describe("UI Foundation", () => {
       </Card>,
     );
     expect(screen.getByText("Footer Actions")).toBeInTheDocument();
+  });
+
+  it("applies error styling and aria-invalid when Input error prop is true", () => {
+    render(<Input aria-label="Email" error />);
+    const input = screen.getByLabelText("Email");
+    expect(input).toHaveAttribute("aria-invalid", "true");
+    expect(input.className).toContain("border-red-500");
   });
 });
