@@ -191,3 +191,13 @@ def test_unhandled_exception_returns_standard_error_envelope() -> None:
             "details": {},
         }
     }
+
+
+def test_security_headers_present_on_responses() -> None:
+    app = create_app()
+    client = TestClient(app)
+    resp = client.get("/health/live")
+    assert resp.status_code == 200
+    assert resp.headers["X-Content-Type-Options"] == "nosniff"
+    assert resp.headers["X-Frame-Options"] == "DENY"
+    assert resp.headers["Referrer-Policy"] == "strict-origin-when-cross-origin"
