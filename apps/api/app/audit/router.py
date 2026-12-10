@@ -2,43 +2,20 @@
 
 from __future__ import annotations
 
-from datetime import datetime
-from typing import Any
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query
-from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.audit.models import AuditLog, OutboxEvent
 from app.audit.outbox import replay_dead_letter_event
+from app.audit.schemas import AuditLogOut, OutboxEventOut
 from app.auth.dependencies import AuthPrincipal
 from app.core.database import get_db_session
 from app.rbac.dependencies import require_org_permission
 
 router = APIRouter(prefix="/admin", tags=["audit", "outbox"])
-
-
-class AuditLogOut(BaseModel):
-    id: UUID
-    organization_id: UUID
-    actor_id: UUID | None
-    action: str
-    resource_type: str | None
-    resource_id: UUID | None
-    details: dict[str, Any]
-    created_at: datetime
-
-
-class OutboxEventOut(BaseModel):
-    id: UUID
-    organization_id: UUID
-    event_type: str
-    status: str
-    attempts: int
-    last_error: str | None
-    created_at: datetime
 
 
 @router.get(
