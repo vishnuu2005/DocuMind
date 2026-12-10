@@ -108,3 +108,20 @@ async def test_cross_organization_access_rejected(api_client: AsyncClient) -> No
     )
     assert denied_resp.status_code == 403
     assert denied_resp.json()["error"]["code"] == "ORGANIZATION_ACCESS_DENIED"
+
+
+async def test_list_my_organizations_returns_active_memberships(api_client: AsyncClient) -> None:
+    token, org_id, _ = await _register_org_owner(
+        api_client,
+        email="multiorg@acme.com",
+        org_name="Multi Org Alpha",
+    )
+    resp = await api_client.get(
+        "/api/v1/organizations",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert resp.status_code == 200
+    orgs = resp.json()
+    assert len(orgs) == 1
+    assert orgs[0]["id"] == org_id
+    assert orgs[0]["org_role"] == "owner"
