@@ -96,3 +96,23 @@ def test_storage_key_prefixes_and_promotion(monkeypatch: object) -> None:
     storage.promote_to_vault(q_key, v_key)
     mock_boto.copy_object.assert_called_once()
     mock_boto.delete_object.assert_called_once_with(Bucket="documind-storage", Key=q_key)
+
+
+def test_validate_upload_metadata() -> None:
+    import pytest
+
+    from app.core.exceptions import DocuMindError
+    from app.core.storage import validate_upload_metadata
+
+    validate_upload_metadata(content_type="application/pdf", size_bytes=1024)
+    with pytest.raises(DocuMindError) as bad_mime:
+        validate_upload_metadata(content_type="application/x-msdownload", size_bytes=100)
+    assert bad_mime.value.status_code == 415
+
+    with pytest.raises(DocuMindError) as empty_file:
+        validate_upload_metadata(content_type="text/plain", size_bytes=0)
+    assert empty_file.value.status_code == 400
+
+    with pytest.raises(DocuMindError) as too_large:
+        validate_upload_metadata(content_type="text/plain", size_bytes=200, max_bytes=100)
+    assert too_large.value.status_code == 413

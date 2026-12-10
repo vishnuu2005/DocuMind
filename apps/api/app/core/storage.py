@@ -9,6 +9,44 @@ import boto3
 from botocore.client import Config
 
 from app.core.config import Settings, get_settings
+from app.core.exceptions import DocuMindError
+
+ALLOWED_UPLOAD_CONTENT_TYPES: frozenset[str] = frozenset(
+    {
+        "application/pdf",
+        "text/plain",
+        "text/markdown",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    }
+)
+
+
+def validate_upload_metadata(
+    *,
+    content_type: str,
+    size_bytes: int,
+    max_bytes: int = 50 * 1024 * 1024,
+) -> None:
+    """Validate upload MIME type and file size against platform limits."""
+    normalized = content_type.split(";")[0].strip().lower()
+    if normalized not in ALLOWED_UPLOAD_CONTENT_TYPES:
+        raise DocuMindError(
+            status_code=415,
+            code="UNSUPPORTED_MEDIA_TYPE",
+            message=f"Unsupported content type: {normalized or 'unknown'}",
+        )
+    if size_bytes <= 0:
+        raise DocuMindError(
+            status_code=400,
+            code="EMPTY_FILE_NOT_ALLOWED",
+            message="Uploaded file must not be empty.",
+        )
+    if size_bytes > max_bytes:
+        raise DocuMindError(
+            status_code=413,
+            code="FILE_TOO_LARGE",
+            message=f"Uploaded file exceeds maximum allowed size of {max_bytes} bytes.",
+        )
 
 
 def build_quarantine_key(*, organization_id: UUID, upload_id: UUID, object_uuid: UUID) -> str:
