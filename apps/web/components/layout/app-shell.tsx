@@ -44,7 +44,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <aside className="flex w-64 flex-col border-r border-slate-200 bg-white p-4">
         <div className="mb-6 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <ShieldCheck className="h-6 w-6 text-blue-700" />
+            <ShieldCheck className="h-6 w-6 text-blue-700" aria-hidden="true" />
             <span className="text-lg font-bold tracking-tight text-slate-900">DocuMind</span>
           </div>
           <Badge variant="secondary">M1</Badge>
@@ -52,7 +52,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
         <div className="mb-4 rounded-md border border-slate-200 bg-slate-50 p-3">
           <div className="flex items-center gap-1.5 text-xs font-medium text-slate-500">
-            <Building2 className="h-3.5 w-3.5" />
+            <Building2 className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Organization</span>
           </div>
           <p className="mt-1 truncate text-sm font-semibold text-slate-900">
@@ -65,7 +65,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <WorkspaceSwitcher />
         </div>
 
-        <nav className="flex-1 space-y-1">
+        <nav aria-label="Primary navigation" className="flex-1 space-y-1">
           {navItems.map((item) => {
             const Icon = item.icon;
             const active = pathname === item.href;
@@ -73,6 +73,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               <Link
                 key={item.href}
                 href={item.href}
+                aria-current={active ? "page" : undefined}
                 className={cn(
                   "flex items-center gap-2.5 rounded-md px-3 py-2 text-sm font-medium transition-colors",
                   active
@@ -80,7 +81,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                     : "text-slate-700 hover:bg-slate-100 hover:text-slate-900",
                 )}
               >
-                <Icon className="h-4 w-4" />
+                <Icon className="h-4 w-4" aria-hidden="true" />
                 {item.label}
               </Link>
             );
@@ -89,6 +90,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <RoleGate allowedOrgRoles={["owner", "admin"]}>
             <Link
               href="/settings/organization"
+              aria-current={pathname === "/settings/organization" ? "page" : undefined}
               className={cn(
                 "flex items-center gap-2.5 rounded-md px-3 py-2 text-sm font-medium transition-colors",
                 pathname === "/settings/organization"
@@ -96,7 +98,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   : "text-slate-700 hover:bg-slate-100 hover:text-slate-900",
               )}
             >
-              <Settings className="h-4 w-4" />
+              <Settings className="h-4 w-4" aria-hidden="true" />
               Organization Settings
             </Link>
           </RoleGate>
@@ -106,7 +108,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <p className="truncate text-xs font-medium text-slate-700">{user?.full_name ?? "Guest"}</p>
           <p className="mb-3 truncate text-xs text-slate-500">{user?.email ?? ""}</p>
           <Button variant="outline" size="sm" className="w-full" onClick={handleLogout}>
-            <LogOut className="mr-2 h-3.5 w-3.5" />
+            <LogOut className="mr-2 h-3.5 w-3.5" aria-hidden="true" />
             Sign Out
           </Button>
         </div>

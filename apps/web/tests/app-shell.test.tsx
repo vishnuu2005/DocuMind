@@ -60,6 +60,8 @@ describe("AppShell, WorkspaceSwitcher & RoleGate", () => {
 
     expect(screen.getByText("Acme")).toBeInTheDocument();
     expect(screen.queryByText("Organization Settings")).not.toBeInTheDocument();
+    expect(screen.getByRole("navigation", { name: "Primary navigation" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Dashboard" })).toHaveAttribute("aria-current", "page");
   });
 
   it("renders protected content for owners via RoleGate", () => {
