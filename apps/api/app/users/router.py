@@ -140,6 +140,40 @@ async def create_invitation(
     )
 
 
+@router.delete(
+    "/organizations/current/invitations/{invitation_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+async def revoke_invitation(
+    invitation_id: UUID,
+    principal: AuthPrincipal = Depends(require_org_permission("org:manage")),
+    session: AsyncSession = Depends(get_db_session),
+) -> None:
+    assert principal.organization_id is not None
+    inv = (
+        await session.execute(
+            select(Invitation).where(
+                Invitation.id == invitation_id,
+                Invitation.organization_id == principal.organization_id,
+            )
+        )
+    ).scalar_one_or_none()
+    if inv is None:
+        raise DocuMindError(
+            status_code=404,
+            code="INVITATION_NOT_FOUND",
+            message="Invitation not found.",
+        )
+    if inv.status != "pending":
+        raise DocuMindError(
+            status_code=409,
+            code="INVITATION_NOT_PENDING",
+            message="Only pending invitations can be revoked.",
+        )
+    inv.status = "revoked"
+    await session.flush()
+
+
 @router.post("/invitations/accept", status_code=status.HTTP_200_OK)
 async def accept_invitation(
     payload: AcceptInvitationRequest,
